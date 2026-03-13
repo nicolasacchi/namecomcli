@@ -1,0 +1,25 @@
+# Binary
+namectl
+namectl.exe
+
+# Build artifacts
+dist/
+completions/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test
+coverage.out
+coverage.html
+
+# Config (contains credentials)
+config.yaml

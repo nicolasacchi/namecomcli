@@ -1,0 +1,215 @@
+# namectl
+
+> CLI for the name.com domain registrar CORE v1 API. Designed for humans and AI agents.
+
+namectl wraps the name.com CORE v1 API (https://docs.name.com) with structured output, agent-mode auto-detection, and self-discoverable commands. Written in Go, uses cobra for CLI framework.
+
+## Installation
+
+go install github.com/nicolasacchi/namecomcli@latest
+
+## Authentication
+
+HTTP Basic auth with username + API token from name.com.
+
+Set via env vars (preferred for programmatic use):
+  NAMECOM_USERNAME=myuser
+  NAMECOM_API_TOKEN=xxxx
+
+Or interactive:
+  namectl auth login
+
+Config stored at ~/.config/namectl/config.yaml
+
+Sandbox (testing): namectl --sandbox <command>
+  Sandbox server: api.dev.name.com
+  Sandbox usernames typically have -test suffix
+
+## Agent Mode
+
+Automatically activates when these env vars are set:
+  CLAUDE_CODE, CURSOR, CURSOR_AGENT, CODEX, OPENAI_CODEX,
+  AIDER, GITHUB_COPILOT, COPILOT_AGENT, CONTINUE_AGENT,
+  AMAZON_Q, FORCE_AGENT_MODE, NAMECTL_AGENT_MODE
+
+In agent mode:
+- All output is JSON with envelope: {"success": bool, "data": ..., "error": ..., "hint": ..., "command": ...}
+- Destructive confirmations auto-approved (--yes implied)
+- Colors disabled
+
+Manual: namectl --agent <command>
+
+## Output Formats
+
+--output / -o flag on every command:
+  json   - machine-parseable (default when piped or in agent mode)
+  table  - human-readable aligned columns (default in terminal)
+  yaml   - YAML
+  wide   - table with all fields
+
+## Commands
+
+### DNS (most common)
+
+namectl dns list <domain> [--type A|AAAA|CNAME|MX|TXT|NS|SRV] [--host www]
+namectl dns get <domain> <id>
+namectl dns create <domain> --type <TYPE> --host <HOST> --answer <ANSWER> [--ttl 300] [--priority 10]
+namectl dns update <domain> <id> [--type TYPE] [--host HOST] [--answer ANSWER] [--ttl TTL]
+namectl dns delete <domain> <id> [--yes]
+
+Supported record types: A, AAAA, ANAME, CNAME, MX, NS, SRV, TXT
+
+### Domains
+
+namectl domains list [--all] [--page N] [--per-page N]
+namectl domains get <domain>
+namectl domains create <domain> --years <N> [--privacy] [--autorenew] [--ns ns1,ns2]
+namectl domains delete <domain> [--yes]
+namectl domains search <keyword> [--tlds com,net,org]
+namectl domains check <domain1> [domain2...] (max 50)
+namectl domains renew <domain> --years <N> [--yes]
+namectl domains lock <domain>
+namectl domains unlock <domain>
+namectl domains set-nameservers <domain> --ns <ns1> --ns <ns2>
+namectl domains set-contacts <domain> --first-name X --last-name X --email X --phone X --address1 X --city X --state X --zip X --country X
+namectl domains get-auth-code <domain>
+namectl domains enable-autorenew <domain>
+namectl domains disable-autorenew <domain>
+namectl domains purchase-privacy <domain> [--yes]
+
+### Transfers
+
+namectl transfers list
+namectl transfers get <domain>
+namectl transfers create <domain> --auth-code <CODE> [--privacy] [--yes]
+namectl transfers cancel <domain> [--yes]
+
+### Email Forwarding
+
+namectl email-fwd list <domain>
+namectl email-fwd get <domain> <email-box>
+namectl email-fwd create <domain> --from <box> --to <email>
+namectl email-fwd update <domain> <email-box> --to <email>
+namectl email-fwd delete <domain> <email-box> [--yes]
+
+### URL Forwarding
+
+namectl url-fwd list <domain>
+namectl url-fwd get <domain> <host>
+namectl url-fwd create <domain> --host <host> --forwards-to <url> --type <redirect|masking> [--title T] [--meta M]
+namectl url-fwd update <domain> <host> [--forwards-to <url>] [--type <type>]
+namectl url-fwd delete <domain> <host> [--yes]
+
+### DNSSEC
+
+namectl dnssec list <domain>
+namectl dnssec get <domain> <id>
+namectl dnssec create <domain> --key-tag <N> --algorithm <N> --digest-type <N> --digest <HEX>
+namectl dnssec delete <domain> <id> [--yes]
+
+### Vanity Nameservers
+
+namectl vanity-ns list <domain>
+namectl vanity-ns get <domain> <hostname>
+namectl vanity-ns create <domain> --hostname <fqdn> --ip <addr>
+namectl vanity-ns update <domain> <hostname> --ip <addr>
+namectl vanity-ns delete <domain> <hostname> [--yes]
+
+### Webhooks
+
+namectl webhooks list
+namectl webhooks get <id>
+namectl webhooks create --url <url> --events <event1,event2>
+namectl webhooks update <id> [--url <url>] [--events <events>]
+namectl webhooks delete <id> [--yes]
+
+### Orders & Refunds
+
+namectl orders list
+namectl orders get <id>
+namectl refunds list
+namectl refunds get <id>
+
+### Pricing
+
+namectl pricing list [--page N] [--per-page N]
+namectl pricing get <tld>
+
+### Account
+
+namectl account balance
+
+### Contacts
+
+namectl contacts verify <domain>
+
+### Utility
+
+namectl hello                              # test connectivity + auth
+namectl auth login                         # interactive credential setup
+namectl auth status                        # show current auth state
+namectl auth test                          # validate credentials
+namectl auth logout                        # remove stored credentials
+namectl version                            # print version info
+namectl completion bash|zsh|fish|powershell
+
+## Global Flags
+
+--output, -o     Output format: json, table, yaml, wide
+--yes, -y        Skip confirmation prompts
+--sandbox        Use sandbox/dev environment (api.dev.name.com)
+--site           Override API base URL
+--config         Config file path (default: ~/.config/namectl/config.yaml)
+--verbose, -v    Verbose logging
+--debug          Debug mode (dump HTTP request/response)
+--dry-run        Show what would be done without making requests
+--agent          Force agent mode (structured JSON envelope)
+--no-color       Disable colored output
+--all            Auto-paginate and return all results
+--page           Page number for paginated results
+--per-page       Results per page (default: 100, max: 1000)
+
+## Environment Variables
+
+NAMECOM_USERNAME     API username (overrides config)
+NAMECOM_API_TOKEN    API token (overrides config)
+NAMECOM_SITE         API server URL or "sandbox"
+NAMECTL_OUTPUT       Default output format
+NAMECTL_AGENT_MODE   Force agent mode when set to "1" or "true"
+
+## Common Workflows
+
+### Register domain + set up DNS
+namectl domains create example.com --years 1 --privacy --yes
+namectl dns create example.com --type A --host @ --answer 76.76.21.21 --ttl 300 --yes
+namectl dns create example.com --type CNAME --host www --answer cname.vercel-dns.com --ttl 300 --yes
+namectl dns create example.com --type TXT --host @ --answer "v=spf1 include:_spf.google.com ~all" --ttl 300 --yes
+
+### Transfer domain in
+namectl transfers create example.com --auth-code ABC123DEF --yes
+
+### Bulk DNS check
+namectl domains check example.com example.net example.org example.io
+
+## Error Handling
+
+Errors include the HTTP status code and API message.
+Agent mode errors are JSON: {"success": false, "error": "message"}
+
+Common errors:
+- 401 Permission Denied -> Check credentials with: namectl auth test
+- 404 Not Found -> Domain may not exist or wrong endpoint
+- 429 Too Many Requests -> Rate limited (20 req/s, 3000 req/hr), CLI auto-retries
+- 415 Content-Type -> POST/PUT requires application/json (handled by CLI)
+
+## API Reference
+
+Base URLs:
+  Production: https://api.name.com/core/v1/
+  Sandbox:    https://api.dev.name.com/core/v1/
+
+Auth: HTTP Basic (username:api_token)
+Rate limits: 20 req/s, 3000 req/hr
+Content-Type: application/json required for POST/PUT/PATCH
+
+Full API docs: https://docs.name.com
