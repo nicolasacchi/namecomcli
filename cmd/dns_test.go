@@ -1,7 +1,11 @@
 package cmd
 
 import (
+	"encoding/json"
+	"net/http"
 	"testing"
+
+	"github.com/nicolasacchi/namecomcli/internal/client"
 )
 
 func TestDNSCmd_Structure(t *testing.T) {
@@ -82,5 +86,78 @@ func TestDNSCreate_RequiresFlags(t *testing.T) {
 	}
 	if create.Flags().Lookup("priority") == nil {
 		t.Error("missing --priority flag")
+	}
+}
+
+func TestDNSListCmd_RunE(t *testing.T) {
+	err := executeWithMock(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/core/v1/domains/example.com/records" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		json.NewEncoder(w).Encode(client.ListRecordsResponse{
+			Records: []*client.Record{
+				{ID: 1, Type: "A", Host: "www", Answer: "1.2.3.4", TTL: 300},
+			},
+		})
+	}, "dns", "list", "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDNSCreateCmd_RunE(t *testing.T) {
+	err := executeWithMock(t, func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(client.Record{ID: 42, Type: "A", Host: "www", Answer: "1.2.3.4"})
+	}, "dns", "create", "example.com", "--type", "A", "--answer", "1.2.3.4", "--host", "www")
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDNSDeleteCmd_RunE(t *testing.T) {
+	err := executeWithMock(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}, "dns", "delete", "example.com", "123")
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFilterRecords(t *testing.T) {
+	records := []*client.Record{
+		{ID: 1, Type: "A", Host: "www"},
+		{ID: 2, Type: "CNAME", Host: "blog"},
+		{ID: 3, Type: "A", Host: "mail"},
+		{ID: 4, Type: "MX", Host: ""},
+	}
+
+	// No filter
+	got := filterRecords(records, "", "")
+	if len(got) != 4 {
+		t.Errorf("no filter: got %d, want 4", len(got))
+	}
+
+	// Filter by type
+	got = filterRecords(records, "A", "")
+	if len(got) != 2 {
+		t.Errorf("type=A: got %d, want 2", len(got))
+	}
+
+	// Filter by host
+	got = filterRecords(records, "", "www")
+	if len(got) != 1 {
+		t.Errorf("host=www: got %d, want 1", len(got))
+	}
+
+	// Filter by both
+	got = filterRecords(records, "A", "mail")
+	if len(got) != 1 {
+		t.Errorf("type=A,host=mail: got %d, want 1", len(got))
+	}
+
+	// No match
+	got = filterRecords(records, "TXT", "")
+	if len(got) != 0 {
+		t.Errorf("type=TXT: got %d, want 0", len(got))
 	}
 }
