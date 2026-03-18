@@ -1,0 +1,213 @@
+package client
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestListDomains(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
+		}
+		if r.URL.Path != "/core/v1/domains" {
+			t.Errorf("path = %s, want /core/v1/domains", r.URL.Path)
+		}
+		json.NewEncoder(w).Encode(ListDomainsResponse{
+			Domains:  []*Domain{{DomainName: "example.com"}},
+			NextPage: 2,
+			LastPage: 3,
+		})
+	}))
+	t.Cleanup(srv.Close)
+	c := New("u", "t", WithServer(srv.URL))
+
+	resp, err := c.ListDomains(context.Background(), PageParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Domains) != 1 || resp.Domains[0].DomainName != "example.com" {
+		t.Errorf("domains = %+v", resp.Domains)
+	}
+	if resp.NextPage != 2 {
+		t.Errorf("NextPage = %d, want 2", resp.NextPage)
+	}
+}
+
+func TestListDomains_PaginationForwarded(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.RawQuery
+		if !strings.Contains(q, "page=3") || !strings.Contains(q, "perPage=25") {
+			t.Errorf("query = %q, want page=3&perPage=25", q)
+		}
+		json.NewEncoder(w).Encode(ListDomainsResponse{})
+	}))
+	t.Cleanup(srv.Close)
+	c := New("u", "t", WithServer(srv.URL))
+	c.ListDomains(context.Background(), PageParams{Page: 3, PerPage: 25})
+}
+
+func TestGetDomain(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/core/v1/domains/example.com" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		json.NewEncoder(w).Encode(Domain{
+			DomainName: "example.com",
+			Locked:     true,
+		})
+	}))
+	t.Cleanup(srv.Close)
+	c := New("u", "t", WithServer(srv.URL))
+
+	d, err := c.GetDomain(context.Background(), "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.DomainName != "example.com" {
+		t.Errorf("DomainName = %q", d.DomainName)
+	}
+	if !d.Locked {
+		t.Error("Locked = false, want true")
+	}
+}
+
+func TestCreateDomain(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("method = %s, want POST", r.Method)
+		}
+		// Must POST to /core/v1/domains, NOT /core/v1/domains/{name}
+		if r.URL.Path != "/core/v1/domains" {
+			t.Errorf("path = %s, want /core/v1/domains", r.URL.Path)
+		}
+		body, _ := io.ReadAll(r.Body)
+		var req CreateDomainRequest
+		json.Unmarshal(body, &req)
+		if req.Domain.DomainName != "test.com" || req.Years != 1 {
+			t.Errorf("body = %+v", req)
+		}
+		json.NewEncoder(w).Encode(CreateDomainResponse{
+			Domain:    &Domain{DomainName: "test.com"},
+			Order:     12345,
+			TotalPaid: 9.99,
+		})
+	}))
+	t.Cleanup(srv.Close)
+	c := New("u", "t", WithServer(srv.URL))
+
+	resp, err := c.CreateDomain(context.Background(), &CreateDomainRequest{
+		Domain: &Domain{DomainName: "test.com"},
+		Years:  1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Domain.DomainName != "test.com" {
+		t.Errorf("DomainName = %q", resp.Domain.DomainName)
+	}
+	if resp.Order != 12345 {
+		t.Errorf("Order = %d, want 12345", resp.Order)
+	}
+}
+
+func TestCheckAvailability_ColonPath(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Verify colon is preserved, not encoded to %3A
+		if !strings.Contains(r.URL.Path, ":checkAvailability") {
+			t.Errorf("path = %s, colon was encoded", r.URL.Path)
+		}
+		body, _ := io.ReadAll(r.Body)
+		var req CheckAvailabilityRequest
+		json.Unmarshal(body, &req)
+		if len(req.DomainNames) != 2 {
+			t.Errorf("domains = %v", req.DomainNames)
+		}
+		json.NewEncoder(w).Encode(CheckAvailabilityResponse{
+			Results: []*SearchResult{
+				{DomainName: "test.com", Purchasable: true},
+				{DomainName: "test.net", Purchasable: false},
+			},
+		})
+	}))
+	t.Cleanup(srv.Close)
+	c := New("u", "t", WithServer(srv.URL))
+
+	resp, err := c.CheckAvailability(context.Background(), []string{"test.com", "test.net"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Results) != 2 {
+		t.Fatalf("results = %d, want 2", len(resp.Results))
+	}
+	if !resp.Results[0].Purchasable {
+		t.Error("test.com should be purchasable")
+	}
+}
+
+func TestSearch_ColonPath(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.URL.Path, ":search") {
+			t.Errorf("path = %s, colon was encoded", r.URL.Path)
+		}
+		json.NewEncoder(w).Encode(SearchResponse{
+			Results: []*SearchResult{{DomainName: "coffee.com"}},
+		})
+	}))
+	t.Cleanup(srv.Close)
+	c := New("u", "t", WithServer(srv.URL))
+
+	resp, err := c.Search(context.Background(), &SearchRequest{Keyword: "coffee"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Results) != 1 {
+		t.Fatalf("results = %d, want 1", len(resp.Results))
+	}
+}
+
+func TestLockDomain_ColonPath(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/core/v1/domains/example.com:lock" {
+			t.Errorf("path = %s, want /core/v1/domains/example.com:lock", r.URL.Path)
+		}
+		if r.Method != http.MethodPost {
+			t.Errorf("method = %s, want POST", r.Method)
+		}
+		json.NewEncoder(w).Encode(Domain{DomainName: "example.com", Locked: true})
+	}))
+	t.Cleanup(srv.Close)
+	c := New("u", "t", WithServer(srv.URL))
+
+	d, err := c.LockDomain(context.Background(), "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.Locked {
+		t.Error("expected locked domain")
+	}
+}
+
+func TestDeleteDomain(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete {
+			t.Errorf("method = %s, want DELETE", r.Method)
+		}
+		if r.URL.Path != "/core/v1/domains/example.com" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(srv.Close)
+	c := New("u", "t", WithServer(srv.URL))
+
+	err := c.DeleteDomain(context.Background(), "example.com")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
