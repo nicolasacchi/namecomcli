@@ -8,7 +8,8 @@ Automatically enabled when these env vars are set: `CLAUDE_CODE`, `CURSOR`, `COD
 
 In agent mode:
 - All output is JSON with envelope
-- Destructive confirmations are auto-approved (`--yes` implied)
+- Changes are never approved for you: pass `--yes` after the user has agreed. Without it nothing is sent and the exit code is 6
+- `--dry-run` prints the request of a change without sending it
 - Hints in responses guide next actions
 - Colors are disabled
 

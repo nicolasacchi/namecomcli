@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/nicolasacchi/namecomcli/internal/client"
-	"github.com/nicolasacchi/namecomcli/internal/confirm"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -86,11 +85,8 @@ func newURLFwdCreateCmd(app *App) *cobra.Command {
 				Type:       fwdType,
 				Title:      title,
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Create URL forward %s.%s → %s?", host, args[0], forwardsTo),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Create URL forward %s.%s → %s?", host, args[0], forwardsTo)); err != nil {
+				return err
 			}
 			created, err := app.Client.CreateURLForwarding(context.Background(), args[0], fwd)
 			if err != nil {
@@ -126,11 +122,8 @@ func newURLFwdUpdateCmd(app *App) *cobra.Command {
 				Type:       fwdType,
 				Title:      title,
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Update URL forward %s.%s?", args[1], args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Update URL forward %s.%s?", args[1], args[0])); err != nil {
+				return err
 			}
 			updated, err := app.Client.UpdateURLForwarding(context.Background(), args[0], args[1], fwd)
 			if err != nil {
@@ -155,11 +148,8 @@ func newURLFwdDeleteCmd(app *App) *cobra.Command {
 		Example: `  namectl url-fwd delete example.com www --yes`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl url-fwd delete %s %s", args[0], args[1]))
-			if !confirm.Ask(
-				fmt.Sprintf("Delete URL forward %s.%s?", args[1], args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Delete URL forward %s.%s?", args[1], args[0])); err != nil {
+				return err
 			}
 			if err := app.Client.DeleteURLForwarding(context.Background(), args[0], args[1]); err != nil {
 				return err

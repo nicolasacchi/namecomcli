@@ -277,20 +277,34 @@ On errors:
 }
 ```
 
-In agent mode, destructive confirmations are auto-approved (`--yes` is implied).
+### Changes need consent
+
+Every command that asks for confirmation in a terminal needs `--yes` in agent mode. Without it nothing is sent, and namectl exits with code 6:
+
+```json
+{
+  "success": false,
+  "error": "not confirmed: Delete record 12345 from example.com?",
+  "hint": "add --yes to approve it, or --dry-run to see the request without sending it"
+}
+```
+
+`--dry-run` prints the method, path and body of a change and exits 0. Reads are still sent.
+
+A request that creates something is not repeated after a server error, because the server may have applied it. Check before trying again.
 
 ## Global Flags
 
 | Flag | Short | Description |
 |------|-------|-------------|
 | `--output` | `-o` | Output format: `json`, `table`, `yaml`, `wide` |
-| `--yes` | `-y` | Skip confirmation prompts |
+| `--yes` | `-y` | Approve the change (required in agent mode) |
 | `--sandbox` | | Use sandbox environment (`api.dev.name.com`) |
 | `--site` | | Override API base URL |
 | `--config` | | Config file path (default: `~/.config/namectl/config.yaml`) |
 | `--verbose` | `-v` | Verbose logging |
 | `--debug` | | Debug mode (shows HTTP request/response details) |
-| `--dry-run` | | Show what would be done without making requests |
+| `--dry-run` | | Print the request of a change without sending it |
 | `--agent` | | Force agent mode |
 | `--no-color` | | Disable colored output |
 | `--all` | | Auto-paginate and return all results |

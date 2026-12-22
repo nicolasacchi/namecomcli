@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/nicolasacchi/namecomcli/internal/client"
-	"github.com/nicolasacchi/namecomcli/internal/confirm"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -83,11 +82,8 @@ func newVanityNSCreateCmd(app *App) *cobra.Command {
 				Hostname: hostname,
 				IPs:      ips,
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Create vanity nameserver %s for %s?", hostname, args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Create vanity nameserver %s for %s?", hostname, args[0])); err != nil {
+				return err
 			}
 			created, err := app.Client.CreateVanityNameserver(context.Background(), args[0], ns)
 			if err != nil {
@@ -119,11 +115,8 @@ func newVanityNSUpdateCmd(app *App) *cobra.Command {
 				Hostname: args[1],
 				IPs:      ips,
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Update vanity nameserver %s for %s?", args[1], args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Update vanity nameserver %s for %s?", args[1], args[0])); err != nil {
+				return err
 			}
 			updated, err := app.Client.UpdateVanityNameserver(context.Background(), args[0], args[1], ns)
 			if err != nil {
@@ -147,11 +140,8 @@ func newVanityNSDeleteCmd(app *App) *cobra.Command {
 		Example: `  namectl vanity-ns delete example.com ns1.example.com --yes`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl vanity-ns delete %s %s", args[0], args[1]))
-			if !confirm.Ask(
-				fmt.Sprintf("Delete vanity nameserver %s from %s?", args[1], args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Delete vanity nameserver %s from %s?", args[1], args[0])); err != nil {
+				return err
 			}
 			if err := app.Client.DeleteVanityNameserver(context.Background(), args[0], args[1]); err != nil {
 				return err

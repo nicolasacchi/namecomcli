@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/nicolasacchi/namecomcli/internal/client"
-	"github.com/nicolasacchi/namecomcli/internal/confirm"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -86,11 +85,8 @@ func newWebhooksCreateCmd(app *App) *cobra.Command {
 				URL:       url,
 				EventType: events,
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Create webhook for %s?", url),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Create webhook for %s?", url)); err != nil {
+				return err
 			}
 			created, err := app.Client.CreateWebhook(context.Background(), wh)
 			if err != nil {
@@ -126,11 +122,8 @@ func newWebhooksUpdateCmd(app *App) *cobra.Command {
 				URL:       url,
 				EventType: events,
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Update webhook %d?", id),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Update webhook %d?", id)); err != nil {
+				return err
 			}
 			updated, err := app.Client.UpdateWebhook(context.Background(), int32(id), wh)
 			if err != nil {
@@ -158,11 +151,8 @@ func newWebhooksDeleteCmd(app *App) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("invalid webhook ID: %s", args[0])
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Delete webhook %d?", id),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Delete webhook %d?", id)); err != nil {
+				return err
 			}
 			if err := app.Client.DeleteWebhook(context.Background(), int32(id)); err != nil {
 				return err

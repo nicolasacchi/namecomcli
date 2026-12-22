@@ -29,7 +29,8 @@ make vet            # go vet
 - Errors wrap with `fmt.Errorf("context: %w", err)`
 - `slog` for structured logging
 - Agent mode auto-detects via env vars (CLAUDE_CODE, CURSOR, etc.)
-- Destructive ops require `--yes` or agent mode
+- Changes go through `App.confirm`: only `--yes` or an interactive "y" approves them, agent mode never does
+- `--dry-run` is enforced in `internal/client` (`do`), not per command; a new read-only POST goes in `readOnlyPosts`
 
 ## API
 

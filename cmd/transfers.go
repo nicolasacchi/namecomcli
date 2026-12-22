@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/nicolasacchi/namecomcli/internal/client"
-	"github.com/nicolasacchi/namecomcli/internal/confirm"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -81,11 +80,8 @@ func newTransfersCreateCmd(app *App) *cobra.Command {
 			if authCode == "" {
 				return fmt.Errorf("--auth-code is required")
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Transfer %s to your account?", args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Transfer %s to your account?", args[0])); err != nil {
+				return err
 			}
 			req := &client.CreateTransferRequest{
 				DomainName: args[0],
@@ -115,11 +111,8 @@ func newTransfersCancelCmd(app *App) *cobra.Command {
 		Example: `  namectl transfers cancel example.com`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl transfers cancel %s", args[0]))
-			if !confirm.Ask(
-				fmt.Sprintf("Cancel transfer of %s?", args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Cancel transfer of %s?", args[0])); err != nil {
+				return err
 			}
 			if err := app.Client.CancelTransfer(context.Background(), args[0]); err != nil {
 				return err

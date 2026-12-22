@@ -26,6 +26,31 @@ type Client struct {
 	user       string
 	token      string
 	logger     *slog.Logger
+	dryRun     bool
+}
+
+// DryRunRequest is returned instead of sending a change when the client is in
+// dry-run mode. It is an error so that every caller stops at the request.
+type DryRunRequest struct {
+	Method string      `json:"method"`
+	Path   string      `json:"path"`
+	Body   interface{} `json:"body,omitempty"`
+}
+
+func (r *DryRunRequest) Error() string {
+	return fmt.Sprintf("dry run: %s %s was not sent", r.Method, r.Path)
+}
+
+// readOnlyPosts are the POST endpoints that change nothing. Every other POST is
+// a change: it is held back by a dry run and never repeated after a 5xx.
+var readOnlyPosts = map[string]bool{
+	"/core/v1/domains:checkAvailability": true,
+	"/core/v1/domains:checkPremium":      true,
+	"/core/v1/domains:search":            true,
+}
+
+func isRead(method, path string) bool {
+	return method == http.MethodGet || (method == http.MethodPost && readOnlyPosts[path])
 }
 
 // Option configures the Client.
@@ -44,6 +69,12 @@ func WithServer(server string) Option {
 // WithLogger sets a structured logger for request logging.
 func WithLogger(l *slog.Logger) Option {
 	return func(c *Client) { c.logger = l }
+}
+
+// WithDryRun makes the client return a *DryRunRequest instead of sending a
+// change. Reads are still sent.
+func WithDryRun(on bool) Option {
+	return func(c *Client) { c.dryRun = on }
 }
 
 // New creates a Client for the production API.
@@ -92,6 +123,14 @@ func (c *Client) Delete(ctx context.Context, path string, result interface{}) er
 // CRITICAL: Uses string concatenation for URL to preserve literal colons in
 // CORE v1 paths like /core/v1/domains:checkAvailability.
 func (c *Client) do(ctx context.Context, method, path string, body, result interface{}) error {
+	read := isRead(method, path)
+	if c.dryRun && !read {
+		return &DryRunRequest{Method: method, Path: path, Body: body}
+	}
+	// A 5xx can hide a change that was applied, and a repeated POST would
+	// apply it twice: a second record, a second purchase.
+	repeatable := read || method != http.MethodPost
+
 	var bodyReader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -158,8 +197,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, result inter
 			}
 		}
 
-		// Retry on 5xx
-		if resp.StatusCode >= 500 && attempt < maxRetries {
+		if resp.StatusCode >= 500 && repeatable && attempt < maxRetries {
 			wait := 500 * time.Millisecond
 			c.logger.Warn("server error, retrying",
 				slog.Int("status", resp.StatusCode),
@@ -176,8 +214,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, result inter
 		// Handle error responses
 		if resp.StatusCode >= 400 {
 			apiErr := &APIError{
-				StatusCode: resp.StatusCode,
-				URL:        fullURL,
+				StatusCode:   resp.StatusCode,
+				URL:          fullURL,
+				MaybeApplied: resp.StatusCode >= 500 && !repeatable,
 			}
 			// Try to parse error message from response body
 			var errResp struct {
