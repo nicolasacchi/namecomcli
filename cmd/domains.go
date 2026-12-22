@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/nicolasacchi/namecomcli/internal/client"
-	"github.com/nicolasacchi/namecomcli/internal/confirm"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -123,11 +122,8 @@ func newDomainsCreateCmd(app *App) *cobra.Command {
 				Years: years,
 			}
 
-			if !confirm.Ask(
-				fmt.Sprintf("Register %s for %d year(s)?", domainName, years),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Register %s for %d year(s)?", domainName, years)); err != nil {
+				return err
 			}
 
 			resp, err := app.Client.CreateDomain(context.Background(), req)
@@ -155,11 +151,8 @@ func newDomainsDeleteCmd(app *App) *cobra.Command {
 		Example: `  namectl domains delete example.com --yes`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl domains delete %s", args[0]))
-			if !confirm.Ask(
-				fmt.Sprintf("DELETE domain %s? This cannot be undone!", args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("DELETE domain %s? This cannot be undone!", args[0])); err != nil {
+				return err
 			}
 			if err := app.Client.DeleteDomain(context.Background(), args[0]); err != nil {
 				return err
@@ -230,11 +223,8 @@ func newDomainsRenewCmd(app *App) *cobra.Command {
 		Example: `  namectl domains renew example.com --years 1`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl domains renew %s", args[0]))
-			if !confirm.Ask(
-				fmt.Sprintf("Renew %s for %d year(s)?", args[0], years),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Renew %s for %d year(s)?", args[0], years)); err != nil {
+				return err
 			}
 			domain, err := app.Client.RenewDomain(context.Background(), args[0], &client.RenewDomainRequest{Years: years})
 			if err != nil {
@@ -298,11 +288,8 @@ func newDomainsSetNSCmd(app *App) *cobra.Command {
 			if len(nameservers) == 0 {
 				return fmt.Errorf("at least one nameserver is required (use --ns)")
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Set nameservers for %s to %v?", args[0], nameservers),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Set nameservers for %s to %v?", args[0], nameservers)); err != nil {
+				return err
 			}
 			domain, err := app.Client.SetNameservers(context.Background(), args[0], nameservers)
 			if err != nil {
@@ -346,11 +333,8 @@ func newDomainsSetContactsCmd(app *App) *cobra.Command {
 				Billing:    contact,
 			}
 
-			if !confirm.Ask(
-				fmt.Sprintf("Set contacts for %s?", args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Set contacts for %s?", args[0])); err != nil {
+				return err
 			}
 
 			domain, err := app.Client.SetContacts(context.Background(), args[0], contacts)
@@ -437,11 +421,8 @@ func newDomainsPurchasePrivacyCmd(app *App) *cobra.Command {
 		Example: `  namectl domains purchase-privacy example.com`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl domains purchase-privacy %s", args[0]))
-			if !confirm.Ask(
-				fmt.Sprintf("Purchase whois privacy for %s?", args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Purchase whois privacy for %s?", args[0])); err != nil {
+				return err
 			}
 			domain, err := app.Client.PurchasePrivacy(context.Background(), args[0], &client.PurchasePrivacyRequest{})
 			if err != nil {

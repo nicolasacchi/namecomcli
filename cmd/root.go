@@ -1,13 +1,17 @@
 package cmd
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 
 	"github.com/nicolasacchi/namecomcli/internal/agent"
 	"github.com/nicolasacchi/namecomcli/internal/client"
 	"github.com/nicolasacchi/namecomcli/internal/config"
+	"github.com/nicolasacchi/namecomcli/internal/confirm"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -19,7 +23,15 @@ type App struct {
 	Output    *output.Printer
 	Logger    *slog.Logger
 	AgentMode bool
-	AutoYes   bool
+}
+
+// confirm asks for consent before a change. Agent mode never implies it: an
+// agent has to pass --yes. A dry run needs none, the client sends no change.
+func (a *App) confirm(prompt string) error {
+	if flagDryRun {
+		return nil
+	}
+	return confirm.Require(prompt, flagYes, !a.AgentMode)
 }
 
 var (
@@ -59,13 +71,13 @@ self-discoverable commands, and agent-mode auto-detection.`,
 	// Global flags
 	pf := rootCmd.PersistentFlags()
 	pf.StringVarP(&flagOutput, "output", "o", "", "Output format: json, table, yaml, wide")
-	pf.BoolVarP(&flagYes, "yes", "y", false, "Skip confirmation prompts")
+	pf.BoolVarP(&flagYes, "yes", "y", false, "Approve the change (required in agent mode)")
 	pf.BoolVar(&flagSandbox, "sandbox", false, "Use sandbox/dev environment")
 	pf.StringVar(&flagSite, "site", "", "Override API base URL")
 	pf.StringVar(&flagConfig, "config", "", "Config file path")
 	pf.BoolVarP(&flagVerbose, "verbose", "v", false, "Verbose logging")
 	pf.BoolVar(&flagDebug, "debug", false, "Debug mode (dump request/response)")
-	pf.BoolVar(&flagDryRun, "dry-run", false, "Show what would be done without making requests")
+	pf.BoolVar(&flagDryRun, "dry-run", false, "Print the request of a change without sending it")
 	pf.BoolVar(&flagAgent, "agent", false, "Force agent mode (structured JSON envelope)")
 	pf.BoolVar(&flagNoColor, "no-color", false, "Disable colored output")
 	pf.BoolVar(&flagAll, "all", false, "Auto-paginate and return all results")
@@ -99,14 +111,28 @@ self-discoverable commands, and agent-mode auto-detection.`,
 
 // Execute is the entry point for the CLI.
 func Execute(version, commit, date string) error {
-	return NewRootCmd(version, commit, date).Execute()
+	err := NewRootCmd(version, commit, date).Execute()
+	var held *client.DryRunRequest
+	if errors.As(err, &held) {
+		return printDryRun(os.Stdout, held)
+	}
+	return err
+}
+
+func printDryRun(w io.Writer, held *client.DryRunRequest) error {
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	return enc.Encode(struct {
+		Success bool                  `json:"success"`
+		DryRun  bool                  `json:"dry_run"`
+		Request *client.DryRunRequest `json:"request"`
+	}{true, true, held})
 }
 
 // init initializes the App based on flags and config.
 func (a *App) init(cmd *cobra.Command) error {
 	// Agent mode detection
 	a.AgentMode = flagAgent || agent.IsAgentMode()
-	a.AutoYes = flagYes || a.AgentMode
 
 	// Logger setup
 	logLevel := slog.LevelWarn
@@ -165,7 +191,7 @@ func (a *App) init(cmd *cobra.Command) error {
 	}
 
 	// Create client
-	opts := []client.Option{client.WithLogger(a.Logger)}
+	opts := []client.Option{client.WithLogger(a.Logger), client.WithDryRun(flagDryRun)}
 	if server != "" {
 		opts = append(opts, client.WithServer(server))
 	}

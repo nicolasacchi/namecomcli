@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/nicolasacchi/namecomcli/internal/client"
-	"github.com/nicolasacchi/namecomcli/internal/confirm"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -82,11 +81,8 @@ func newEmailFwdCreateCmd(app *App) *cobra.Command {
 				EmailBox: emailBox,
 				EmailTo:  emailTo,
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Create email forward %s@%s → %s?", emailBox, args[0], emailTo),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Create email forward %s@%s → %s?", emailBox, args[0], emailTo)); err != nil {
+				return err
 			}
 			created, err := app.Client.CreateEmailForwarding(context.Background(), args[0], fwd)
 			if err != nil {
@@ -118,11 +114,8 @@ func newEmailFwdUpdateCmd(app *App) *cobra.Command {
 				EmailBox: args[1],
 				EmailTo:  emailTo,
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Update email forward %s@%s → %s?", args[1], args[0], emailTo),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Update email forward %s@%s → %s?", args[1], args[0], emailTo)); err != nil {
+				return err
 			}
 			updated, err := app.Client.UpdateEmailForwarding(context.Background(), args[0], args[1], fwd)
 			if err != nil {
@@ -146,11 +139,8 @@ func newEmailFwdDeleteCmd(app *App) *cobra.Command {
 		Example: `  namectl email-fwd delete example.com info --yes`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl email-fwd delete %s %s", args[0], args[1]))
-			if !confirm.Ask(
-				fmt.Sprintf("Delete email forward %s@%s?", args[1], args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Delete email forward %s@%s?", args[1], args[0])); err != nil {
+				return err
 			}
 			if err := app.Client.DeleteEmailForwarding(context.Background(), args[0], args[1]); err != nil {
 				return err

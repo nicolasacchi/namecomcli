@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -239,5 +240,43 @@ func TestWithServer(t *testing.T) {
 	c := New("u", "t", WithServer("https://custom.api.com"))
 	if c.server != "https://custom.api.com" {
 		t.Errorf("server = %q, want custom", c.server)
+	}
+}
+
+func TestClient_ChangeIsNotRepeatedAfter5xx(t *testing.T) {
+	tests := []struct {
+		name  string
+		send  func(c *Client) error
+		calls int
+	}{
+		{"create", func(c *Client) error {
+			return c.Post(context.Background(), "/core/v1/domains", nil, nil)
+		}, 1},
+		{"search is a read", func(c *Client) error {
+			return c.Post(context.Background(), "/core/v1/domains:search", nil, nil)
+		}, 2},
+		{"delete can be repeated", func(c *Client) error {
+			return c.Delete(context.Background(), "/core/v1/domains/example.com", nil)
+		}, 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			calls := 0
+			c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				w.WriteHeader(502)
+			})
+			err := tt.send(c)
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("err = %v, want *APIError", err)
+			}
+			if calls != tt.calls {
+				t.Errorf("calls = %d, want %d", calls, tt.calls)
+			}
+			if want := tt.calls == 1; apiErr.MaybeApplied != want {
+				t.Errorf("MaybeApplied = %v, want %v", apiErr.MaybeApplied, want)
+			}
+		})
 	}
 }

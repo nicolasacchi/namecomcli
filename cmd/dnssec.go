@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/nicolasacchi/namecomcli/internal/client"
-	"github.com/nicolasacchi/namecomcli/internal/confirm"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -91,11 +90,8 @@ func newDNSSECCreateCmd(app *App) *cobra.Command {
 				DigestType: digestType,
 				Digest:     digest,
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Create DNSSEC record for %s?", args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Create DNSSEC record for %s?", args[0])); err != nil {
+				return err
 			}
 			created, err := app.Client.CreateDNSSEC(context.Background(), args[0], ds)
 			if err != nil {
@@ -129,11 +125,8 @@ func newDNSSECDeleteCmd(app *App) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("invalid DNSSEC ID: %s", args[1])
 			}
-			if !confirm.Ask(
-				fmt.Sprintf("Delete DNSSEC record %d from %s?", id, args[0]),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Delete DNSSEC record %d from %s?", id, args[0])); err != nil {
+				return err
 			}
 			if err := app.Client.DeleteDNSSEC(context.Background(), args[0], int32(id)); err != nil {
 				return err

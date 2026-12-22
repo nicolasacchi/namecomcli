@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/nicolasacchi/namecomcli/internal/client"
-	"github.com/nicolasacchi/namecomcli/internal/confirm"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -126,11 +125,8 @@ func newDNSCreateCmd(app *App) *cobra.Command {
 				Priority: priority,
 			}
 
-			if !confirm.Ask(
-				fmt.Sprintf("Create %s record for %s → %s?", recType, host+"."+domain, answer),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Create %s record for %s → %s?", recType, host+"."+domain, answer)); err != nil {
+				return err
 			}
 
 			created, err := app.Client.CreateRecord(context.Background(), domain, record)
@@ -194,11 +190,8 @@ func newDNSUpdateCmd(app *App) *cobra.Command {
 				existing.Priority = priority
 			}
 
-			if !confirm.Ask(
-				fmt.Sprintf("Update record %d for %s?", id, domain),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Update record %d for %s?", id, domain)); err != nil {
+				return err
 			}
 
 			updated, err := app.Client.UpdateRecord(context.Background(), domain, int32(id), existing)
@@ -234,11 +227,8 @@ func newDNSDeleteCmd(app *App) *cobra.Command {
 				return fmt.Errorf("invalid record ID: %s", args[1])
 			}
 
-			if !confirm.Ask(
-				fmt.Sprintf("Delete record %d from %s?", id, domain),
-				app.AutoYes,
-			) {
-				return fmt.Errorf("cancelled")
+			if err := app.confirm(fmt.Sprintf("Delete record %d from %s?", id, domain)); err != nil {
+				return err
 			}
 
 			if err := app.Client.DeleteRecord(context.Background(), domain, int32(id)); err != nil {

@@ -11,6 +11,9 @@ type APIError struct {
 	Message    string `json:"message"`
 	Details    string `json:"details,omitempty"`
 	URL        string `json:"url,omitempty"`
+
+	// MaybeApplied is set when the server failed on a change that was not retried.
+	MaybeApplied bool `json:"-"`
 }
 
 func (e *APIError) Error() string {
@@ -33,6 +36,8 @@ func (e *APIError) Hint() string {
 		return "resource not found — if using sandbox, the domain must be registered there first"
 	case e.StatusCode == 429:
 		return "rate limited — namectl will retry automatically"
+	case e.MaybeApplied:
+		return "server error — the change may have been applied: check before trying again"
 	case e.StatusCode >= 500:
 		return "server error — try again in a moment"
 	default:
