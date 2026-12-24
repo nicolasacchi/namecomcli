@@ -90,6 +90,15 @@ type URLForwarding struct {
 	Meta       string `json:"meta,omitempty"`
 }
 
+// URLForwardingUpdate holds the fields to change. The API leaves a field that is
+// not in the request as it is, so nil fields are left out.
+type URLForwardingUpdate struct {
+	ForwardsTo *string `json:"forwardsTo,omitempty"`
+	Type       *string `json:"type,omitempty"`
+	Title      *string `json:"title,omitempty"`
+	Meta       *string `json:"meta,omitempty"`
+}
+
 // VanityNameserver represents a vanity nameserver.
 type VanityNameserver struct {
 	DomainName string   `json:"domainName"`
@@ -101,6 +110,12 @@ type VanityNameserver struct {
 type Webhook struct {
 	ID        int32    `json:"id,omitempty"`
 	URL       string   `json:"url"`
+	EventType []string `json:"event_types,omitempty"`
+}
+
+// WebhookUpdate holds the fields to change; empty ones are left out.
+type WebhookUpdate struct {
+	URL       string   `json:"url,omitempty"`
 	EventType []string `json:"event_types,omitempty"`
 }
 
@@ -303,6 +318,13 @@ type ListWebhooksResponse struct {
 	Webhooks []*Webhook `json:"webhooks"`
 	NextPage int32      `json:"nextPage,omitempty"`
 	LastPage int32      `json:"lastPage,omitempty"`
+}
+
+// ListPremiumDomainsResponse from GET /core/v1/domains:premium
+type ListPremiumDomainsResponse struct {
+	Domains  []*PremiumDomain `json:"domains"`
+	NextPage int32            `json:"nextPage,omitempty"`
+	LastPage int32            `json:"lastPage,omitempty"`
 }
 
 // ListTLDPricingResponse from GET /core/v1/pricing/tlds

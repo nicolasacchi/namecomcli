@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/nicolasacchi/namecomcli/internal/client"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -39,11 +40,17 @@ func newOrdersListCmd(app *App) *cobra.Command {
 		Example: `  namectl orders list`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand("namectl orders list")
-			resp, err := app.Client.ListOrders(context.Background(), app.PageParams())
+			items, err := listPages(app, flagAll, func(p client.PageParams) ([]*client.Order, int32, error) {
+				resp, err := app.Client.ListOrders(context.Background(), p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.Orders, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}
-			return app.Output.Print(resp.Orders, orderColumns)
+			return app.Output.Print(items, orderColumns)
 		},
 	}
 }

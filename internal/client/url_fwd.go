@@ -36,7 +36,7 @@ func (c *Client) CreateURLForwarding(ctx context.Context, domain string, fwd *UR
 }
 
 // UpdateURLForwarding updates a URL forwarding rule.
-func (c *Client) UpdateURLForwarding(ctx context.Context, domain, host string, fwd *URLForwarding) (*URLForwarding, error) {
+func (c *Client) UpdateURLForwarding(ctx context.Context, domain, host string, fwd *URLForwardingUpdate) (*URLForwarding, error) {
 	path := fmt.Sprintf("/core/v1/domains/%s/url/forwarding/%s", domain, host)
 	var resp URLForwarding
 	if err := c.Put(ctx, path, fwd, &resp); err != nil {

@@ -7,7 +7,9 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 
+	"github.com/nicolasacchi/clicore/cobrahelp"
 	"github.com/nicolasacchi/namecomcli/internal/agent"
 	"github.com/nicolasacchi/namecomcli/internal/client"
 	"github.com/nicolasacchi/namecomcli/internal/config"
@@ -70,7 +72,7 @@ self-discoverable commands, and agent-mode auto-detection.`,
 
 	// Global flags
 	pf := rootCmd.PersistentFlags()
-	pf.StringVarP(&flagOutput, "output", "o", "", "Output format: json, table, yaml, wide")
+	pf.StringVarP(&flagOutput, "output", "o", "", "Output format: json, table, yaml, wide (default: table in a terminal, else json)")
 	pf.BoolVarP(&flagYes, "yes", "y", false, "Approve the change (required in agent mode)")
 	pf.BoolVar(&flagSandbox, "sandbox", false, "Use sandbox/dev environment")
 	pf.StringVar(&flagSite, "site", "", "Override API base URL")
@@ -80,9 +82,9 @@ self-discoverable commands, and agent-mode auto-detection.`,
 	pf.BoolVar(&flagDryRun, "dry-run", false, "Print the request of a change without sending it")
 	pf.BoolVar(&flagAgent, "agent", false, "Force agent mode (structured JSON envelope)")
 	pf.BoolVar(&flagNoColor, "no-color", false, "Disable colored output")
-	pf.BoolVar(&flagAll, "all", false, "Auto-paginate and return all results")
+	pf.BoolVar(&flagAll, "all", false, "Read all pages of a list")
 	pf.IntVar(&flagPage, "page", 0, "Page number for paginated results")
-	pf.IntVar(&flagPerPage, "per-page", 0, "Results per page (default: 100, max: 1000)")
+	pf.IntVar(&flagPerPage, "per-page", 0, "Results per page, max 1000 (default: set by the API for each list; 1000 with --all)")
 
 	// Register command groups
 	rootCmd.AddCommand(
@@ -111,12 +113,18 @@ self-discoverable commands, and agent-mode auto-detection.`,
 
 // Execute is the entry point for the CLI.
 func Execute(version, commit, date string) error {
-	err := NewRootCmd(version, commit, date).Execute()
+	err := cobrahelp.Execute(NewRootCmd(version, commit, date))
 	var held *client.DryRunRequest
 	if errors.As(err, &held) {
 		return printDryRun(os.Stdout, held)
 	}
 	return err
+}
+
+// AgentMode reports whether errors go out as the JSON envelope. The arguments
+// are searched too, because parsing can fail before it reaches --agent.
+func AgentMode() bool {
+	return flagAgent || agent.IsAgentMode() || slices.Contains(os.Args[1:], "--agent")
 }
 
 func printDryRun(w io.Writer, held *client.DryRunRequest) error {
@@ -151,39 +159,31 @@ func (a *App) init(cmd *cobra.Command) error {
 	}
 	a.Logger = slog.New(handler)
 
-	// Output format
-	format := output.FormatJSON
-	if flagOutput != "" {
+	// Commands that do not need the config must work without a valid one.
+	skip := skipInit(cmd)
+	var cfg *config.Config
+	if !skip {
 		var err error
-		format, err = output.ParseFormat(flagOutput)
-		if err != nil {
-			return err
+		if cfg, err = config.Load(flagConfig); err != nil {
+			return fmt.Errorf("load config: %w", err)
 		}
-	} else if !a.AgentMode {
-		format = output.FormatTable
+		a.Config = cfg
+	}
+
+	format, err := chooseFormat(a.AgentMode, cfg)
+	if err != nil {
+		return err
 	}
 	a.Output = output.NewPrinter(os.Stdout, os.Stderr, format, a.AgentMode, flagNoColor)
-
-	// Skip config/client init for commands that don't need it
-	if skipInit(cmd) {
+	if skip {
 		return nil
 	}
 
-	// Load config
-	cfg, err := config.Load(flagConfig)
-	if err != nil {
-		return fmt.Errorf("load config: %w", err)
+	if flagAll && flagPage > 0 {
+		return fmt.Errorf("--all and --page exclude each other")
 	}
-	a.Config = cfg
 
-	// Resolve server
-	server := cfg.Server
-	if flagSite != "" {
-		server = flagSite
-	}
-	if flagSandbox {
-		server = client.SandboxServer
-	}
+	server := serverFor(cfg)
 
 	// Check credentials
 	if cfg.Username == "" || cfg.APIToken == "" {
@@ -200,6 +200,47 @@ func (a *App) init(cmd *cobra.Command) error {
 	return nil
 }
 
+// chooseFormat resolves the output format: --output, then NAMECTL_OUTPUT or
+// default_output in the config file, then a table in a terminal and JSON
+// elsewhere.
+func chooseFormat(agentMode bool, cfg *config.Config) (output.Format, error) {
+	switch {
+	case flagOutput != "":
+		return output.ParseFormat(flagOutput)
+	case agentMode: // the envelope is always JSON
+		return output.FormatJSON, nil
+	case cfg != nil && cfg.DefaultOutput != "":
+		format, err := output.ParseFormat(cfg.DefaultOutput)
+		if err != nil {
+			return format, fmt.Errorf("NAMECTL_OUTPUT or default_output: %w", err)
+		}
+		return format, nil
+	}
+	return output.DefaultFormat(os.Stdout), nil
+}
+
+// serverFor resolves the API server: --sandbox, then --site, then the config.
+// "sandbox" is accepted as a name. An empty result means production.
+func serverFor(cfg *config.Config) string {
+	server := cfg.Server
+	if flagSite != "" {
+		server = flagSite
+	}
+	if flagSandbox || server == "sandbox" {
+		return client.SandboxServer
+	}
+	return server
+}
+
+// mustRequire marks flags as required. It fails only on a misspelled name.
+func mustRequire(cmd *cobra.Command, flags ...string) {
+	for _, name := range flags {
+		if err := cmd.MarkFlagRequired(name); err != nil {
+			panic(err)
+		}
+	}
+}
+
 // skipInit returns true for commands that don't need config/client initialization.
 func skipInit(cmd *cobra.Command) bool {
 	name := cmd.Name()
@@ -214,10 +255,37 @@ func skipInit(cmd *cobra.Command) bool {
 	return false
 }
 
-// PageParams returns pagination parameters from global flags.
-func (a *App) PageParams() client.PageParams {
-	return client.PageParams{
-		Page:    flagPage,
-		PerPage: flagPerPage,
+// listPages reads a list under the global paging flags: every page with --all,
+// else one page, and then the output is marked as truncated if more follow.
+func listPages[T any](app *App, all bool, fetch func(client.PageParams) ([]T, int32, error)) ([]T, error) {
+	if !all {
+		items, next, err := fetch(client.PageParams{Page: flagPage, PerPage: flagPerPage})
+		if err == nil && next > 0 {
+			app.Output.SetTruncated()
+		}
+		if items == nil {
+			items = []T{}
+		}
+		return items, err
+	}
+
+	params := client.PageParams{Page: 1, PerPage: flagPerPage}
+	if params.PerPage == 0 {
+		params.PerPage = 1000
+	}
+	items := []T{}
+	for {
+		page, next, err := fetch(params)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, page...)
+		if next == 0 {
+			return items, nil
+		}
+		if int(next) <= params.Page {
+			return nil, fmt.Errorf("pagination does not end: page %d is followed by page %d", params.Page, next)
+		}
+		params.Page = int(next)
 	}
 }

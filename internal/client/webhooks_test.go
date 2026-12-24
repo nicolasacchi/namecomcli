@@ -94,7 +94,7 @@ func TestUpdateWebhook(t *testing.T) {
 	t.Cleanup(srv.Close)
 	c := New("u", "t", WithServer(srv.URL))
 
-	resp, err := c.UpdateWebhook(context.Background(), 10, &Webhook{URL: "https://new.example.com"})
+	resp, err := c.UpdateWebhook(context.Background(), 10, &WebhookUpdate{URL: "https://new.example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

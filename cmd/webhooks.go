@@ -41,11 +41,17 @@ func newWebhooksListCmd(app *App) *cobra.Command {
 		Example: `  namectl webhooks list`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand("namectl webhooks list")
-			resp, err := app.Client.ListWebhooks(context.Background(), app.PageParams())
+			items, err := listPages(app, flagAll, func(p client.PageParams) ([]*client.Webhook, int32, error) {
+				resp, err := app.Client.ListWebhooks(context.Background(), p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.Webhooks, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}
-			return app.Output.Print(resp.Webhooks, webhookColumns)
+			return app.Output.Print(items, webhookColumns)
 		},
 	}
 }
@@ -99,7 +105,7 @@ func newWebhooksCreateCmd(app *App) *cobra.Command {
 
 	cmd.Flags().StringVar(&url, "url", "", "Webhook URL")
 	cmd.Flags().StringSliceVar(&events, "event", nil, "Event types to subscribe to")
-	cmd.MarkFlagRequired("url")
+	mustRequire(cmd, "url")
 	return cmd
 }
 
@@ -110,6 +116,7 @@ func newWebhooksUpdateCmd(app *App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "update <id>",
 		Short:   "Update a webhook",
+		Long:    "Update a webhook. Only the given fields are sent.",
 		Args:    cobra.ExactArgs(1),
 		Example: `  namectl webhooks update 12345 --url https://new.example.com/hook`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -118,7 +125,10 @@ func newWebhooksUpdateCmd(app *App) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("invalid webhook ID: %s", args[0])
 			}
-			wh := &client.Webhook{
+			if url == "" && len(events) == 0 {
+				return fmt.Errorf("nothing to change: give --url or --event")
+			}
+			wh := &client.WebhookUpdate{
 				URL:       url,
 				EventType: events,
 			}

@@ -1,6 +1,6 @@
 # Binary
-namectl
-namectl.exe
+/namectl
+/namectl.exe
 
 # Build artifacts
 dist/

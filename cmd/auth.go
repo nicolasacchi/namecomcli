@@ -43,7 +43,7 @@ func newAuthLoginCmd(app *App) *cobra.Command {
 			token := os.Getenv("NAMECOM_API_TOKEN")
 
 			if username == "" {
-				fmt.Fprint(os.Stderr, "Username: ")
+				_, _ = fmt.Fprint(os.Stderr, "Username: ")
 				scanner := bufio.NewScanner(os.Stdin)
 				if scanner.Scan() {
 					username = strings.TrimSpace(scanner.Text())
@@ -54,25 +54,19 @@ func newAuthLoginCmd(app *App) *cobra.Command {
 			}
 
 			if token == "" {
-				fmt.Fprint(os.Stderr, "API Token: ")
+				_, _ = fmt.Fprint(os.Stderr, "API Token: ")
 				raw, err := term.ReadPassword(int(syscall.Stdin))
 				if err != nil {
 					return fmt.Errorf("read token: %w", err)
 				}
-				fmt.Fprintln(os.Stderr)
+				_, _ = fmt.Fprintln(os.Stderr)
 				token = strings.TrimSpace(string(raw))
 			}
 			if token == "" {
 				return fmt.Errorf("API token is required")
 			}
 
-			// Determine server
-			server := ""
-			if flagSandbox {
-				server = client.SandboxServer
-			} else if flagSite != "" {
-				server = flagSite
-			}
+			server := serverFor(&config.Config{})
 
 			// Validate credentials
 			opts := []client.Option{}
@@ -81,28 +75,27 @@ func newAuthLoginCmd(app *App) *cobra.Command {
 			}
 			c := client.New(username, token, opts...)
 
-			fmt.Fprint(os.Stderr, "Validating credentials... ")
+			_, _ = fmt.Fprint(os.Stderr, "Validating credentials... ")
 			resp, err := c.Hello(context.Background())
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "failed")
+				_, _ = fmt.Fprintln(os.Stderr, "failed")
 				return fmt.Errorf("auth validation: %w", err)
 			}
-			fmt.Fprintln(os.Stderr, "ok")
+			_, _ = fmt.Fprintln(os.Stderr, "ok")
 
 			// Save config
 			cfg := &config.Config{
-				Username:      username,
-				APIToken:      token,
-				Server:        server,
-				DefaultOutput: "json",
+				Username: username,
+				APIToken: token,
+				Server:   server,
 			}
 			if err := config.Save(cfg); err != nil {
 				return fmt.Errorf("save config: %w", err)
 			}
 
 			fp, _ := config.FilePath()
-			fmt.Fprintf(os.Stderr, "Authenticated as %s\n", resp.Username)
-			fmt.Fprintf(os.Stderr, "Credentials saved to %s\n", fp)
+			_, _ = fmt.Fprintf(os.Stderr, "Authenticated as %s\n", resp.Username)
+			_, _ = fmt.Fprintf(os.Stderr, "Credentials saved to %s\n", fp)
 			return nil
 		},
 	}
@@ -122,19 +115,19 @@ func newAuthStatusCmd(app *App) *cobra.Command {
 			fp, _ := config.FilePath()
 
 			if cfg.Username == "" || cfg.APIToken == "" {
-				fmt.Fprintln(os.Stderr, "Not authenticated. Run 'namectl auth login' to set up credentials.")
+				_, _ = fmt.Fprintln(os.Stderr, "Not authenticated. Run 'namectl auth login' to set up credentials.")
 				return nil
 			}
 
-			server := cfg.Server
+			server := serverFor(cfg)
 			if server == "" {
 				server = client.ProductionServer
 			}
 
-			fmt.Fprintf(os.Stdout, "Username:    %s\n", cfg.Username)
-			fmt.Fprintf(os.Stdout, "Server:      %s\n", server)
-			fmt.Fprintf(os.Stdout, "Config file: %s\n", fp)
-			fmt.Fprintf(os.Stdout, "Token:       %s...%s\n", cfg.APIToken[:4], cfg.APIToken[len(cfg.APIToken)-4:])
+			_, _ = fmt.Fprintf(os.Stdout, "Username:    %s\n", cfg.Username)
+			_, _ = fmt.Fprintf(os.Stdout, "Server:      %s\n", server)
+			_, _ = fmt.Fprintf(os.Stdout, "Config file: %s\n", fp)
+			_, _ = fmt.Fprintf(os.Stdout, "Token:       %s\n", maskToken(cfg.APIToken))
 			return nil
 		},
 	}
@@ -149,7 +142,7 @@ func newAuthLogoutCmd(app *App) *cobra.Command {
 			if err := config.Remove(); err != nil {
 				return err
 			}
-			fmt.Fprintln(os.Stderr, "Credentials removed.")
+			_, _ = fmt.Fprintln(os.Stderr, "Credentials removed.")
 			return nil
 		},
 	}
@@ -171,12 +164,7 @@ func newAuthTestCmd(app *App) *cobra.Command {
 				return fmt.Errorf("not authenticated — run 'namectl auth login' first")
 			}
 
-			server := cfg.Server
-			if flagSandbox {
-				server = client.SandboxServer
-			} else if flagSite != "" {
-				server = flagSite
-			}
+			server := serverFor(cfg)
 
 			opts := []client.Option{}
 			if server != "" {
@@ -189,14 +177,24 @@ func newAuthTestCmd(app *App) *cobra.Command {
 				return fmt.Errorf("auth test failed: %w", err)
 			}
 
-			fmt.Fprintf(os.Stdout, "Authentication successful!\n")
-			fmt.Fprintf(os.Stdout, "Username:    %s\n", resp.Username)
-			fmt.Fprintf(os.Stdout, "Server:      %s\n", resp.ServerName)
-			fmt.Fprintf(os.Stdout, "Server time: %s\n", resp.ServerTime)
+			_, _ = fmt.Fprintf(os.Stdout, "Authentication successful!\n")
+			_, _ = fmt.Fprintf(os.Stdout, "Username:    %s\n", resp.Username)
+			_, _ = fmt.Fprintf(os.Stdout, "Server:      %s\n", resp.ServerName)
+			_, _ = fmt.Fprintf(os.Stdout, "Server time: %s\n", resp.ServerTime)
 			if resp.Motd != "" {
-				fmt.Fprintf(os.Stdout, "MOTD:        %s\n", resp.Motd)
+				_, _ = fmt.Fprintf(os.Stdout, "MOTD:        %s\n", resp.Motd)
 			}
 			return nil
 		},
 	}
+}
+
+// maskToken shows the end of a token, enough to tell two tokens apart, and
+// nothing of a short one.
+func maskToken(token string) string {
+	const shown = 4
+	if len(token) < 4*shown {
+		return "****"
+	}
+	return "****" + token[len(token)-shown:]
 }

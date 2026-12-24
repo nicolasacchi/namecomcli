@@ -41,11 +41,17 @@ func newEmailFwdListCmd(app *App) *cobra.Command {
 		Example: `  namectl email-fwd list example.com`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl email-fwd list %s", args[0]))
-			resp, err := app.Client.ListEmailForwarding(context.Background(), args[0], app.PageParams())
+			items, err := listPages(app, flagAll, func(p client.PageParams) ([]*client.EmailForwarding, int32, error) {
+				resp, err := app.Client.ListEmailForwarding(context.Background(), args[0], p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.EmailForwarding, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}
-			return app.Output.Print(resp.EmailForwarding, emailFwdColumns)
+			return app.Output.Print(items, emailFwdColumns)
 		},
 	}
 }
@@ -95,8 +101,7 @@ func newEmailFwdCreateCmd(app *App) *cobra.Command {
 
 	cmd.Flags().StringVar(&emailBox, "from", "", "Email box name (e.g., info, support)")
 	cmd.Flags().StringVar(&emailTo, "to", "", "Destination email address")
-	cmd.MarkFlagRequired("from")
-	cmd.MarkFlagRequired("to")
+	mustRequire(cmd, "from", "to")
 	return cmd
 }
 
@@ -127,7 +132,7 @@ func newEmailFwdUpdateCmd(app *App) *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&emailTo, "to", "", "New destination email address")
-	cmd.MarkFlagRequired("to")
+	mustRequire(cmd, "to")
 	return cmd
 }
 

@@ -49,14 +49,14 @@ func Load(configPath string) (*Config, error) {
 
 	// Defaults
 	v.SetDefault("server", "")
-	v.SetDefault("default_output", "json")
+	v.SetDefault("default_output", "")
 
 	// Env var overrides (highest priority)
 	v.SetEnvPrefix("")
-	v.BindEnv("username", "NAMECOM_USERNAME")
-	v.BindEnv("api_token", "NAMECOM_API_TOKEN")
-	v.BindEnv("server", "NAMECOM_SITE")
-	v.BindEnv("default_output", "NAMECTL_OUTPUT")
+	_ = v.BindEnv("username", "NAMECOM_USERNAME")
+	_ = v.BindEnv("api_token", "NAMECOM_API_TOKEN")
+	_ = v.BindEnv("server", "NAMECOM_SITE")
+	_ = v.BindEnv("default_output", "NAMECTL_OUTPUT")
 
 	// Load from file
 	if configPath != "" {

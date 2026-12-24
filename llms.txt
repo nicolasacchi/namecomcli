@@ -6,7 +6,7 @@ namectl wraps the name.com CORE v1 API (https://docs.name.com) with structured o
 
 ## Installation
 
-go install github.com/nicolasacchi/namecomcli@latest
+go install github.com/nicolasacchi/namecomcli/cmd/namectl@latest
 
 ## Authentication
 
@@ -28,7 +28,7 @@ Sandbox (testing): namectl --sandbox <command>
 ## Agent Mode
 
 Automatically activates when these env vars are set:
-  CLAUDE_CODE, CURSOR, CURSOR_AGENT, CODEX, OPENAI_CODEX,
+  CLAUDECODE, CLAUDE_CODE, CURSOR, CURSOR_AGENT, CODEX, OPENAI_CODEX,
   AIDER, GITHUB_COPILOT, COPILOT_AGENT, CONTINUE_AGENT,
   AMAZON_Q, FORCE_AGENT_MODE, NAMECTL_AGENT_MODE
 
@@ -36,6 +36,7 @@ In agent mode:
 - All output is JSON with envelope: {"success": bool, "data": ..., "error": ..., "hint": ..., "command": ...}
 - Changes need --yes; without it nothing is sent (exit code 6). --dry-run prints the request instead
 - Colors disabled
+- "metadata": {"truncated": true} on a list means there are more pages: use --all
 
 Manual: namectl --agent <command>
 
@@ -71,7 +72,7 @@ namectl domains renew <domain> --years <N> [--yes]
 namectl domains lock <domain>
 namectl domains unlock <domain>
 namectl domains set-nameservers <domain> --ns <ns1> --ns <ns2>
-namectl domains set-contacts <domain> --first-name X --last-name X --email X --phone X --address1 X --city X --state X --zip X --country X
+namectl domains set-contacts <domain> [--first-name X] [--last-name X] [--company-name X] [--email X] [--phone X] [--fax X] [--address1 X] [--address2 X] [--city X] [--state X] [--zip X] [--country X] (missing fields keep their value)
 namectl domains get-auth-code <domain>
 namectl domains enable-autorenew <domain>
 namectl domains disable-autorenew <domain>
@@ -96,8 +97,8 @@ namectl email-fwd delete <domain> <email-box> [--yes]
 
 namectl url-fwd list <domain>
 namectl url-fwd get <domain> <host>
-namectl url-fwd create <domain> --host <host> --forwards-to <url> --type <redirect|masking> [--title T] [--meta M]
-namectl url-fwd update <domain> <host> [--forwards-to <url>] [--type <type>]
+namectl url-fwd create <domain> --host <host> --forwards-to <url> --type <redirect|302|masked> [--title T] [--meta M]
+namectl url-fwd update <domain> <host> [--forwards-to <url>] [--type <type>] [--title T] [--meta M]
 namectl url-fwd delete <domain> <host> [--yes]
 
 ### DNSSEC
@@ -119,8 +120,8 @@ namectl vanity-ns delete <domain> <hostname> [--yes]
 
 namectl webhooks list
 namectl webhooks get <id>
-namectl webhooks create --url <url> --events <event1,event2>
-namectl webhooks update <id> [--url <url>] [--events <events>]
+namectl webhooks create --url <url> --event <event1,event2>
+namectl webhooks update <id> [--url <url>] [--event <events>]
 namectl webhooks delete <id> [--yes]
 
 ### Orders & Refunds
@@ -165,9 +166,9 @@ namectl completion bash|zsh|fish|powershell
 --dry-run        Print the request of a change without sending it
 --agent          Force agent mode (structured JSON envelope)
 --no-color       Disable colored output
---all            Auto-paginate and return all results
+--all            Read all pages of a list (every list command)
 --page           Page number for paginated results
---per-page       Results per page (default: 100, max: 1000)
+--per-page       Results per page (max 1000; default set by the API, 1000 with --all)
 
 ## Environment Variables
 

@@ -7,6 +7,7 @@ var agentEnvVars = []struct {
 	Env  string
 	Name string
 }{
+	{"CLAUDECODE", "claude-code"},
 	{"CLAUDE_CODE", "claude-code"},
 	{"CURSOR_AGENT", "cursor"},
 	{"CURSOR", "cursor"},

@@ -218,7 +218,7 @@ func TestListPremiumDomains(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resp) != 1 || resp[0].DomainName != "luxury.com" {
+	if len(resp.Domains) != 1 || resp.Domains[0].DomainName != "luxury.com" {
 		t.Errorf("premium = %+v", resp)
 	}
 }

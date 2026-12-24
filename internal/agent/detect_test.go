@@ -1,6 +1,17 @@
 package agent
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
+
+// The tests may run inside an agent.
+func TestMain(m *testing.M) {
+	for _, e := range agentEnvVars {
+		_ = os.Unsetenv(e.Env)
+	}
+	os.Exit(m.Run())
+}
 
 func TestDetect(t *testing.T) {
 	tests := []struct {
@@ -9,6 +20,7 @@ func TestDetect(t *testing.T) {
 		value    string
 		wantName string
 	}{
+		{"CLAUDECODE=1", "CLAUDECODE", "1", "claude-code"},
 		{"CLAUDE_CODE=1", "CLAUDE_CODE", "1", "claude-code"},
 		{"CURSOR=1", "CURSOR", "1", "cursor"},
 		{"CURSOR_AGENT=true", "CURSOR_AGENT", "true", "cursor"},

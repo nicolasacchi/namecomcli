@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/nicolasacchi/namecomcli/internal/client"
 	"github.com/nicolasacchi/namecomcli/internal/output"
@@ -44,7 +45,9 @@ func newDNSListCmd(app *App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list <domain>",
 		Short: "List DNS records for a domain",
-		Args:  cobra.ExactArgs(1),
+		Long: `List DNS records for a domain. With --type or --host all pages are read, then
+filtered. Without a filter one page is shown, and stderr says if there are more.`,
+		Args: cobra.ExactArgs(1),
 		Example: `  namectl dns list example.com
   namectl dns list example.com --type A
   namectl dns list example.com --type TXT --host _acme-challenge`,
@@ -52,16 +55,21 @@ func newDNSListCmd(app *App) *cobra.Command {
 			app.Output.SetCommand(fmt.Sprintf("namectl dns list %s", args[0]))
 			domain := args[0]
 
-			if flagAll {
-				return listAllRecords(app, domain, filterType, filterHost)
-			}
-
-			resp, err := app.Client.ListRecords(context.Background(), domain, app.PageParams())
+			// A filter applies to what was read, so it needs every page: a record on
+			// a later page would be reported as missing.
+			all := flagAll || (flagPage == 0 && (filterType != "" || filterHost != ""))
+			records, err := listPages(app, all, func(p client.PageParams) ([]*client.Record, int32, error) {
+				resp, err := app.Client.ListRecords(context.Background(), domain, p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.Records, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}
 
-			records := filterRecords(resp.Records, filterType, filterHost)
+			records = filterRecords(records, filterType, filterHost)
 			hint := fmt.Sprintf("Use 'namectl dns get %s <id>' to see record details", domain)
 			return app.Output.PrintWithHint(records, dnsColumns, hint)
 		},
@@ -144,8 +152,7 @@ func newDNSCreateCmd(app *App) *cobra.Command {
 	cmd.Flags().StringVar(&answer, "answer", "", "Record answer/value")
 	cmd.Flags().Uint32Var(&ttl, "ttl", 300, "TTL in seconds")
 	cmd.Flags().Uint32Var(&priority, "priority", 0, "Priority (for MX, SRV)")
-	cmd.MarkFlagRequired("type")
-	cmd.MarkFlagRequired("answer")
+	mustRequire(cmd, "type", "answer")
 	return cmd
 }
 
@@ -241,34 +248,16 @@ func newDNSDeleteCmd(app *App) *cobra.Command {
 	}
 }
 
-func listAllRecords(app *App, domain, filterType, filterHost string) error {
-	var all []*client.Record
-	page := 1
-	for {
-		resp, err := app.Client.ListRecords(context.Background(), domain, client.PageParams{Page: page, PerPage: 1000})
-		if err != nil {
-			return err
-		}
-		all = append(all, resp.Records...)
-		if resp.NextPage == 0 {
-			break
-		}
-		page = int(resp.NextPage)
-	}
-	records := filterRecords(all, filterType, filterHost)
-	return app.Output.Print(records, dnsColumns)
-}
-
 func filterRecords(records []*client.Record, filterType, filterHost string) []*client.Record {
 	if filterType == "" && filterHost == "" {
 		return records
 	}
-	var filtered []*client.Record
+	filtered := []*client.Record{}
 	for _, r := range records {
-		if filterType != "" && r.Type != filterType {
+		if filterType != "" && !strings.EqualFold(r.Type, filterType) {
 			continue
 		}
-		if filterHost != "" && r.Host != filterHost {
+		if filterHost != "" && !strings.EqualFold(r.Host, filterHost) {
 			continue
 		}
 		filtered = append(filtered, r)

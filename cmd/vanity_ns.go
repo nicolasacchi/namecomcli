@@ -41,11 +41,17 @@ func newVanityNSListCmd(app *App) *cobra.Command {
 		Example: `  namectl vanity-ns list example.com`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl vanity-ns list %s", args[0]))
-			resp, err := app.Client.ListVanityNameservers(context.Background(), args[0], app.PageParams())
+			items, err := listPages(app, flagAll, func(p client.PageParams) ([]*client.VanityNameserver, int32, error) {
+				resp, err := app.Client.ListVanityNameservers(context.Background(), args[0], p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.VanityNameservers, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}
-			return app.Output.Print(resp.VanityNameservers, vanityNSColumns)
+			return app.Output.Print(items, vanityNSColumns)
 		},
 	}
 }
@@ -96,8 +102,7 @@ func newVanityNSCreateCmd(app *App) *cobra.Command {
 
 	cmd.Flags().StringVar(&hostname, "hostname", "", "Nameserver hostname")
 	cmd.Flags().StringSliceVar(&ips, "ip", nil, "IP addresses (repeat for multiple)")
-	cmd.MarkFlagRequired("hostname")
-	cmd.MarkFlagRequired("ip")
+	mustRequire(cmd, "hostname", "ip")
 	return cmd
 }
 
@@ -128,7 +133,7 @@ func newVanityNSUpdateCmd(app *App) *cobra.Command {
 	}
 
 	cmd.Flags().StringSliceVar(&ips, "ip", nil, "IP addresses")
-	cmd.MarkFlagRequired("ip")
+	mustRequire(cmd, "ip")
 	return cmd
 }
 

@@ -39,11 +39,17 @@ func newTransfersListCmd(app *App) *cobra.Command {
 		Example: `  namectl transfers list`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand("namectl transfers list")
-			resp, err := app.Client.ListTransfers(context.Background(), app.PageParams())
+			items, err := listPages(app, flagAll, func(p client.PageParams) ([]*client.Transfer, int32, error) {
+				resp, err := app.Client.ListTransfers(context.Background(), p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.Transfers, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}
-			return app.Output.Print(resp.Transfers, transferColumns)
+			return app.Output.Print(items, transferColumns)
 		},
 	}
 }
@@ -99,7 +105,7 @@ func newTransfersCreateCmd(app *App) *cobra.Command {
 
 	cmd.Flags().StringVar(&authCode, "auth-code", "", "EPP auth code from current registrar")
 	cmd.Flags().BoolVar(&privacy, "privacy", false, "Enable whois privacy")
-	cmd.MarkFlagRequired("auth-code")
+	mustRequire(cmd, "auth-code")
 	return cmd
 }
 

@@ -8,10 +8,10 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.dat
 .PHONY: build install test lint clean vet docs completions release snapshot
 
 build:
-	go build -ldflags '$(LDFLAGS)' -o $(BINARY) .
+	go build -ldflags '$(LDFLAGS)' -o $(BINARY) ./cmd/namectl
 
 install:
-	go install -ldflags '$(LDFLAGS)' .
+	go install -ldflags '$(LDFLAGS)' ./cmd/namectl
 
 test:
 	go test ./... -v

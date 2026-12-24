@@ -43,11 +43,17 @@ func newDNSSECListCmd(app *App) *cobra.Command {
 		Example: `  namectl dnssec list example.com`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl dnssec list %s", args[0]))
-			resp, err := app.Client.ListDNSSEC(context.Background(), args[0], app.PageParams())
+			items, err := listPages(app, flagAll, func(p client.PageParams) ([]*client.DNSSEC, int32, error) {
+				resp, err := app.Client.ListDNSSEC(context.Background(), args[0], p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.DNSSECs, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}
-			return app.Output.Print(resp.DNSSECs, dnssecColumns)
+			return app.Output.Print(items, dnssecColumns)
 		},
 	}
 }
@@ -106,10 +112,7 @@ func newDNSSECCreateCmd(app *App) *cobra.Command {
 	cmd.Flags().Int32Var(&algorithm, "algorithm", 0, "Algorithm number")
 	cmd.Flags().Int32Var(&digestType, "digest-type", 0, "Digest type")
 	cmd.Flags().StringVar(&digest, "digest", "", "Digest value")
-	cmd.MarkFlagRequired("key-tag")
-	cmd.MarkFlagRequired("algorithm")
-	cmd.MarkFlagRequired("digest-type")
-	cmd.MarkFlagRequired("digest")
+	mustRequire(cmd, "key-tag", "algorithm", "digest-type", "digest")
 	return cmd
 }
 

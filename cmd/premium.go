@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/nicolasacchi/namecomcli/internal/client"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -35,7 +36,13 @@ func newPremiumListCmd(app *App) *cobra.Command {
 		Example: `  namectl premium list`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand("namectl premium list")
-			domains, err := app.Client.ListPremiumDomains(context.Background(), app.PageParams())
+			domains, err := listPages(app, flagAll, func(p client.PageParams) ([]*client.PremiumDomain, int32, error) {
+				resp, err := app.Client.ListPremiumDomains(context.Background(), p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.Domains, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}

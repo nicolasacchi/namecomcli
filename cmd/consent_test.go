@@ -41,6 +41,13 @@ var changes = []string{
 	"webhooks delete 5",
 }
 
+// domainBody has complete contacts, which set-contacts reads first.
+const domainBody = `{"contacts":{
+	"registrant":{"firstName":"Rea","lastName":"Gistrant","address1":"1 Main St","city":"Springfield","state":"IL","zip":"62701","country":"US","email":"rea@example.com","phone":"+1.5550000001","companyName":"Example Inc"},
+	"admin":{"firstName":"Adam","lastName":"Min","address1":"2 Main St","city":"Springfield","state":"IL","zip":"62701","country":"US","email":"adam@example.com","phone":"+1.5550000002"},
+	"tech":{"firstName":"Tess","lastName":"Ech","address1":"3 Main St","city":"Springfield","state":"IL","zip":"62701","country":"US","email":"tess@example.com","phone":"+1.5550000003"},
+	"billing":{"firstName":"Bill","lastName":"Ing","address1":"4 Main St","city":"Springfield","state":"IL","zip":"62701","country":"US","email":"bill@example.com","phone":"+1.5550000004"}}}`
+
 // run executes a command and returns the changes that reached the server.
 func run(t *testing.T, args ...string) (sent []string, err error) {
 	t.Helper()
@@ -48,7 +55,7 @@ func run(t *testing.T, args ...string) (sent []string, err error) {
 		if r.Method != http.MethodGet {
 			sent = append(sent, r.Method+" "+r.URL.Path)
 		}
-		w.Write([]byte(`{}`))
+		_, _ = w.Write([]byte(domainBody))
 	}))
 	defer srv.Close()
 	t.Setenv("NAMECOM_USERNAME", "testuser")

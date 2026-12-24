@@ -67,15 +67,17 @@ func newDomainsListCmd(app *App) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand("namectl domains list")
 
-			if flagAll {
-				return listAllDomains(app)
-			}
-
-			resp, err := app.Client.ListDomains(context.Background(), app.PageParams())
+			items, err := listPages(app, flagAll, func(p client.PageParams) ([]*client.Domain, int32, error) {
+				resp, err := app.Client.ListDomains(context.Background(), p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.Domains, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}
-			return app.Output.Print(resp.Domains, domainColumns)
+			return app.Output.Print(items, domainColumns)
 		},
 	}
 }
@@ -301,36 +303,41 @@ func newDomainsSetNSCmd(app *App) *cobra.Command {
 	}
 
 	cmd.Flags().StringSliceVar(&nameservers, "ns", nil, "Nameservers to set (repeat for multiple)")
-	cmd.MarkFlagRequired("ns")
+	mustRequire(cmd, "ns")
 	return cmd
 }
 
 func newDomainsSetContactsCmd(app *App) *cobra.Command {
-	var firstName, lastName, email, phone, address1, city, state, zip, country string
+	fields := map[string]*string{}
 
 	cmd := &cobra.Command{
-		Use:     "set-contacts <domain>",
-		Short:   "Set contacts for a domain",
-		Args:    cobra.ExactArgs(1),
-		Example: `  namectl domains set-contacts example.com --first-name John --last-name Doe --email john@example.com --phone +1.5551234567 --address1 "123 Main St" --city "New York" --state NY --zip 10001 --country US`,
+		Use:   "set-contacts <domain>",
+		Short: "Set contacts for a domain",
+		Long: `Change the registrant, admin, tech and billing contacts of a domain.
+
+The API replaces all four contacts at once, so the current ones are read first:
+the fields given here are set on all four, the others keep their value.`,
+		Args: cobra.ExactArgs(1),
+		Example: `  namectl domains set-contacts example.com --email john@example.com
+  namectl domains set-contacts example.com --first-name John --last-name Doe --email john@example.com --phone +1.5551234567 --address1 "123 Main St" --city "New York" --state NY --zip 10001 --country US`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl domains set-contacts %s", args[0]))
-			contact := &client.Contact{
-				FirstName: firstName,
-				LastName:  lastName,
-				Email:     email,
-				Phone:     phone,
-				Address1:  address1,
-				City:      city,
-				State:     state,
-				Zip:       zip,
-				Country:   country,
+			changes := map[string]string{}
+			for name, value := range fields {
+				if cmd.Flags().Changed(name) {
+					changes[name] = *value
+				}
 			}
-			contacts := &client.Contacts{
-				Registrant: contact,
-				Admin:      contact,
-				Tech:       contact,
-				Billing:    contact,
+			if len(changes) == 0 {
+				return fmt.Errorf("nothing to change: give at least one contact field")
+			}
+			current, err := app.Client.GetDomain(context.Background(), args[0])
+			if err != nil {
+				return err
+			}
+			contacts, err := mergeContacts(current.Contacts, changes)
+			if err != nil {
+				return err
 			}
 
 			if err := app.confirm(fmt.Sprintf("Set contacts for %s?", args[0])); err != nil {
@@ -346,16 +353,77 @@ func newDomainsSetContactsCmd(app *App) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&firstName, "first-name", "", "First name")
-	cmd.Flags().StringVar(&lastName, "last-name", "", "Last name")
-	cmd.Flags().StringVar(&email, "email", "", "Email address")
-	cmd.Flags().StringVar(&phone, "phone", "", "Phone number (e.g., +1.5551234567)")
-	cmd.Flags().StringVar(&address1, "address1", "", "Street address")
-	cmd.Flags().StringVar(&city, "city", "", "City")
-	cmd.Flags().StringVar(&state, "state", "", "State/province")
-	cmd.Flags().StringVar(&zip, "zip", "", "Postal/ZIP code")
-	cmd.Flags().StringVar(&country, "country", "", "Country code (e.g., US)")
+	for _, f := range contactFields {
+		fields[f.flag] = cmd.Flags().String(f.flag, "", f.usage)
+	}
 	return cmd
+}
+
+// contactFields maps the flags of set-contacts to the fields of a contact.
+var contactFields = []struct {
+	flag, usage string
+	required    bool // by the API
+	field       func(*client.Contact) *string
+}{
+	{"first-name", "First name", true, func(c *client.Contact) *string { return &c.FirstName }},
+	{"last-name", "Last name", true, func(c *client.Contact) *string { return &c.LastName }},
+	{"company-name", "Company name (empty for an individual)", false, func(c *client.Contact) *string { return &c.CompanyName }},
+	{"email", "Email address", true, func(c *client.Contact) *string { return &c.Email }},
+	{"phone", "Phone number (e.g., +1.5551234567)", true, func(c *client.Contact) *string { return &c.Phone }},
+	{"fax", "Fax number", false, func(c *client.Contact) *string { return &c.Fax }},
+	{"address1", "Street address", true, func(c *client.Contact) *string { return &c.Address1 }},
+	{"address2", "Second address line", false, func(c *client.Contact) *string { return &c.Address2 }},
+	{"city", "City", true, func(c *client.Contact) *string { return &c.City }},
+	{"state", "State/province", true, func(c *client.Contact) *string { return &c.State }},
+	{"zip", "Postal/ZIP code", true, func(c *client.Contact) *string { return &c.Zip }},
+	{"country", "Country code (e.g., US)", true, func(c *client.Contact) *string { return &c.Country }},
+}
+
+// mergeContacts applies the changes to each current contact. It fails if a
+// field that the API requires would be sent empty.
+func mergeContacts(current *client.Contacts, changes map[string]string) (*client.Contacts, error) {
+	if current == nil {
+		current = &client.Contacts{}
+	}
+	merge := func(role string, old *client.Contact) (*client.Contact, error) {
+		c := client.Contact{}
+		if old != nil {
+			c = *old
+		}
+		var missing []string
+		for _, f := range contactFields {
+			value := f.field(&c)
+			if v, ok := changes[f.flag]; ok {
+				*value = v
+			}
+			if f.required && *value == "" {
+				missing = append(missing, "--"+f.flag)
+			}
+		}
+		if len(missing) > 0 {
+			return nil, fmt.Errorf("the %s contact would lack required fields: give %s", role, strings.Join(missing, ", "))
+		}
+		return &c, nil
+	}
+
+	merged := &client.Contacts{}
+	for _, r := range []struct {
+		role string
+		old  *client.Contact
+		dst  **client.Contact
+	}{
+		{"registrant", current.Registrant, &merged.Registrant},
+		{"admin", current.Admin, &merged.Admin},
+		{"tech", current.Tech, &merged.Tech},
+		{"billing", current.Billing, &merged.Billing},
+	} {
+		c, err := merge(r.role, r.old)
+		if err != nil {
+			return nil, err
+		}
+		*r.dst = c
+	}
+	return merged, nil
 }
 
 func newDomainsGetAuthCodeCmd(app *App) *cobra.Command {
@@ -432,21 +500,4 @@ func newDomainsPurchasePrivacyCmd(app *App) *cobra.Command {
 			return app.Output.Print(domain, domainColumns)
 		},
 	}
-}
-
-func listAllDomains(app *App) error {
-	var all []*client.Domain
-	page := 1
-	for {
-		resp, err := app.Client.ListDomains(context.Background(), client.PageParams{Page: page, PerPage: 1000})
-		if err != nil {
-			return err
-		}
-		all = append(all, resp.Domains...)
-		if resp.NextPage == 0 {
-			break
-		}
-		page = int(resp.NextPage)
-	}
-	return app.Output.Print(all, domainColumns)
 }

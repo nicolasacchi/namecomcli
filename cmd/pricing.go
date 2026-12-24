@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/nicolasacchi/namecomcli/internal/client"
 	"github.com/nicolasacchi/namecomcli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -38,11 +39,17 @@ func newPricingListCmd(app *App) *cobra.Command {
 		Example: `  namectl pricing list`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand("namectl pricing list")
-			resp, err := app.Client.ListTLDPricing(context.Background(), app.PageParams())
+			items, err := listPages(app, flagAll, func(p client.PageParams) ([]*client.TLDPricing, int32, error) {
+				resp, err := app.Client.ListTLDPricing(context.Background(), p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.Pricing, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}
-			return app.Output.Print(resp.Pricing, pricingColumns)
+			return app.Output.Print(items, pricingColumns)
 		},
 	}
 }

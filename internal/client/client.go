@@ -173,7 +173,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, result inter
 		}
 
 		respBody, err := io.ReadAll(resp.Body)
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if err != nil {
 			return fmt.Errorf("read response: %w", err)
 		}

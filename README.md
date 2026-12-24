@@ -6,17 +6,13 @@ Built for both humans and AI coding agents — with table/JSON/YAML output, agen
 
 ## Installation
 
+With Go 1.27 or later (an older Go downloads the toolchain it needs):
+
 ```bash
-# Go install (requires Go 1.22+)
-go install github.com/nicolasacchi/namecomcli@latest
-
-# Homebrew
-brew install nicolasacchi/tap/namectl
-
-# Binary download (Linux/macOS)
-curl -sL https://github.com/nicolasacchi/namecomcli/releases/latest/download/namectl_$(uname -s)_$(uname -m).tar.gz | tar xz
-sudo mv namectl /usr/local/bin/
+go install github.com/nicolasacchi/namecomcli/cmd/namectl@latest
 ```
+
+This puts `namectl` in `$(go env GOPATH)/bin`. There are no prebuilt binaries yet. To build from a clone, see [Building from Source](#building-from-source).
 
 ## Quick Start
 
@@ -63,7 +59,7 @@ Stored at `~/.config/namectl/config.yaml` (created by `auth login`):
 username: "myuser"
 api_token: "your-api-token"
 server: ""                    # empty = production
-default_output: "json"
+default_output: ""            # empty = table in a terminal, JSON when piped
 ```
 
 ### Sandbox
@@ -73,7 +69,7 @@ For testing against the name.com sandbox environment (`api.dev.name.com`):
 ```bash
 namectl --sandbox domains list
 # or
-NAMECOM_SITE=https://api.dev.name.com namectl domains list
+NAMECOM_SITE=sandbox namectl domains list
 ```
 
 Note: sandbox requires a separate API token and typically a `-test` suffix on the username.
@@ -138,6 +134,9 @@ namectl domains unlock example.com
 # Nameservers
 namectl domains set-nameservers example.com --ns ns1.example.com --ns ns2.example.com
 
+# Contacts: the given fields are set on all four contacts, the others keep their value
+namectl domains set-contacts example.com --email ada@example.com
+
 # Auto-renewal
 namectl domains enable-autorenew example.com
 namectl domains disable-autorenew example.com
@@ -174,7 +173,8 @@ namectl email-fwd delete example.com info
 
 ```bash
 namectl url-fwd list example.com
-namectl url-fwd create example.com --host www --forwards-to https://example.com --type redirect
+namectl url-fwd create example.com --host www --forwards-to https://example.com --type redirect   # or 302, masked
+namectl url-fwd update example.com www --forwards-to https://example.org   # only the given fields change
 namectl url-fwd delete example.com www
 ```
 
@@ -199,7 +199,8 @@ namectl vanity-ns delete example.com ns1.example.com
 
 ```bash
 namectl webhooks list
-namectl webhooks create --url https://example.com/hook --events domain.expire,dns.record.create
+namectl webhooks create --url https://example.com/hook --event domain.expiration,domain.transfer.status_change
+namectl webhooks update 12345 --url https://example.com/new-hook   # only the given fields change
 namectl webhooks delete 12345
 ```
 
@@ -227,12 +228,18 @@ namectl domains list -o wide         # table with all columns
 namectl domains list | jq .          # auto-switches to JSON when piped
 ```
 
+The first of these that is set wins: `--output`, `NAMECTL_OUTPUT`, `default_output` in the config file. Agent mode ignores the last two and prints JSON. `auth login` of older versions saved `default_output: "json"`: remove that line to get tables in the terminal.
+
 | Format | When to use |
 |--------|-------------|
 | `table` | Interactive use — clean, aligned columns |
 | `json` | Scripting, piping to `jq`, programmatic access |
 | `yaml` | Config-file-oriented workflows |
 | `wide` | Like table but shows all fields (nameservers, create dates, etc.) |
+
+### Long lists
+
+A list command prints one page. If there are more results, a note on stderr says so (and the agent envelope has `"metadata": {"truncated": true}`). `--all` reads every page, for every list command. `dns list` with `--type` or `--host` always reads every page, unless you give `--page`.
 
 ## Agent Mode
 
@@ -244,7 +251,7 @@ Agent mode activates automatically when any of these env vars are set:
 
 | Variable | Agent |
 |----------|-------|
-| `CLAUDE_CODE` | Claude Code |
+| `CLAUDECODE` / `CLAUDE_CODE` | Claude Code |
 | `CURSOR` / `CURSOR_AGENT` | Cursor |
 | `CODEX` / `OPENAI_CODEX` | OpenAI Codex |
 | `AIDER` | Aider |
@@ -307,9 +314,9 @@ A request that creates something is not repeated after a server error, because t
 | `--dry-run` | | Print the request of a change without sending it |
 | `--agent` | | Force agent mode |
 | `--no-color` | | Disable colored output |
-| `--all` | | Auto-paginate and return all results |
+| `--all` | | Read all pages of a list |
 | `--page` | | Page number for paginated results |
-| `--per-page` | | Results per page (default: 100, max: 1000) |
+| `--per-page` | | Results per page, max 1000 (default: set by the API for each list; 1000 with `--all`) |
 
 ## Shell Completions
 
