@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -87,5 +88,16 @@ func TestSetContacts_RefusesIncompleteContacts(t *testing.T) {
 	sent, err := sentBody(t, "domains set-contacts example.com --first-name Ada", `{}`)
 	if err == nil || sent != "" || !strings.Contains(err.Error(), "--last-name") {
 		t.Errorf("err = %v, sent = %q", err, sent)
+	}
+}
+
+// The API takes phone numbers as + and digits only (E.164).
+func TestSetContacts_DocumentedPhoneIsValid(t *testing.T) {
+	cmd := newDomainsSetContactsCmd(&App{})
+	valid := regexp.MustCompile(`\+[1-9]\d{7,14}\b`)
+	for name, text := range map[string]string{"example": cmd.Example, "--phone": cmd.Flags().Lookup("phone").Usage} {
+		if !valid.MatchString(text) {
+			t.Errorf("%s has no valid phone number: %s", name, text)
+		}
 	}
 }

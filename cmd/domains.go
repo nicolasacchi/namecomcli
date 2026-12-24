@@ -319,7 +319,7 @@ The API replaces all four contacts at once, so the current ones are read first:
 the fields given here are set on all four, the others keep their value.`,
 		Args: cobra.ExactArgs(1),
 		Example: `  namectl domains set-contacts example.com --email john@example.com
-  namectl domains set-contacts example.com --first-name John --last-name Doe --email john@example.com --phone +1.5551234567 --address1 "123 Main St" --city "New York" --state NY --zip 10001 --country US`,
+  namectl domains set-contacts example.com --first-name John --last-name Doe --email john@example.com --phone +15551234567 --address1 "123 Main St" --city "New York" --state NY --zip 10001 --country US`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl domains set-contacts %s", args[0]))
 			changes := map[string]string{}
@@ -369,7 +369,7 @@ var contactFields = []struct {
 	{"last-name", "Last name", true, func(c *client.Contact) *string { return &c.LastName }},
 	{"company-name", "Company name (empty for an individual)", false, func(c *client.Contact) *string { return &c.CompanyName }},
 	{"email", "Email address", true, func(c *client.Contact) *string { return &c.Email }},
-	{"phone", "Phone number (e.g., +1.5551234567)", true, func(c *client.Contact) *string { return &c.Phone }},
+	{"phone", "Phone number (e.g., +15551234567)", true, func(c *client.Contact) *string { return &c.Phone }},
 	{"fax", "Fax number", false, func(c *client.Contact) *string { return &c.Fax }},
 	{"address1", "Street address", true, func(c *client.Contact) *string { return &c.Address1 }},
 	{"address2", "Second address line", false, func(c *client.Contact) *string { return &c.Address2 }},
