@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/fatih/color v1.18.0
-	github.com/nicolasacchi/clicore v0.1.12
+	github.com/nicolasacchi/clicore v0.1.13
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.21.0
 	golang.org/x/term v0.49.0
