@@ -41,11 +41,17 @@ func newVanityNSListCmd(app *App) *cobra.Command {
 		Example: `  namectl vanity-ns list example.com`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl vanity-ns list %s", args[0]))
-			resp, err := app.Client.ListVanityNameservers(context.Background(), args[0], app.PageParams())
+			items, err := listPages(app, flagAll, func(p client.PageParams) ([]*client.VanityNameserver, int32, error) {
+				resp, err := app.Client.ListVanityNameservers(context.Background(), args[0], p)
+				if err != nil {
+					return nil, 0, err
+				}
+				return resp.VanityNameservers, resp.NextPage, nil
+			})
 			if err != nil {
 				return err
 			}
-			return app.Output.Print(resp.VanityNameservers, vanityNSColumns)
+			return app.Output.Print(items, vanityNSColumns)
 		},
 	}
 }
@@ -72,9 +78,9 @@ func newVanityNSCreateCmd(app *App) *cobra.Command {
 	var ips []string
 
 	cmd := &cobra.Command{
-		Use:   "create <domain>",
-		Short: "Create a vanity nameserver",
-		Args:  cobra.ExactArgs(1),
+		Use:     "create <domain>",
+		Short:   "Create a vanity nameserver",
+		Args:    cobra.ExactArgs(1),
 		Example: `  namectl vanity-ns create example.com --hostname ns1.example.com --ip 1.2.3.4 --ip 5.6.7.8`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl vanity-ns create %s", args[0]))
@@ -96,8 +102,7 @@ func newVanityNSCreateCmd(app *App) *cobra.Command {
 
 	cmd.Flags().StringVar(&hostname, "hostname", "", "Nameserver hostname")
 	cmd.Flags().StringSliceVar(&ips, "ip", nil, "IP addresses (repeat for multiple)")
-	cmd.MarkFlagRequired("hostname")
-	cmd.MarkFlagRequired("ip")
+	mustRequire(cmd, "hostname", "ip")
 	return cmd
 }
 
@@ -105,9 +110,9 @@ func newVanityNSUpdateCmd(app *App) *cobra.Command {
 	var ips []string
 
 	cmd := &cobra.Command{
-		Use:   "update <domain> <hostname>",
-		Short: "Update a vanity nameserver",
-		Args:  cobra.ExactArgs(2),
+		Use:     "update <domain> <hostname>",
+		Short:   "Update a vanity nameserver",
+		Args:    cobra.ExactArgs(2),
 		Example: `  namectl vanity-ns update example.com ns1.example.com --ip 9.10.11.12`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl vanity-ns update %s %s", args[0], args[1]))
@@ -128,7 +133,7 @@ func newVanityNSUpdateCmd(app *App) *cobra.Command {
 	}
 
 	cmd.Flags().StringSliceVar(&ips, "ip", nil, "IP addresses")
-	cmd.MarkFlagRequired("ip")
+	mustRequire(cmd, "ip")
 	return cmd
 }
 

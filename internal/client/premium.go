@@ -6,15 +6,13 @@ import (
 )
 
 // ListPremiumDomains returns premium domain listings.
-func (c *Client) ListPremiumDomains(ctx context.Context, page PageParams) ([]*PremiumDomain, error) {
+func (c *Client) ListPremiumDomains(ctx context.Context, page PageParams) (*ListPremiumDomainsResponse, error) {
 	path := "/core/v1/domains:premium" + page.Query()
-	var resp struct {
-		Domains []*PremiumDomain `json:"domains"`
-	}
+	var resp ListPremiumDomainsResponse
 	if err := c.Get(ctx, path, &resp); err != nil {
 		return nil, fmt.Errorf("list premium domains: %w", err)
 	}
-	return resp.Domains, nil
+	return &resp, nil
 }
 
 // CheckPremium checks if a domain is premium and its pricing.

@@ -130,11 +130,12 @@ func (c *Client) SetNameservers(ctx context.Context, domain string, nameservers 
 	return &resp, nil
 }
 
-// SetContacts sets contacts for a domain.
+// SetContacts replaces all the contacts of a domain.
 func (c *Client) SetContacts(ctx context.Context, domain string, contacts *Contacts) (*Domain, error) {
 	path := fmt.Sprintf("/core/v1/domains/%s:setContacts", domain)
 	var resp Domain
-	if err := c.Post(ctx, path, contacts, &resp); err != nil {
+	body := map[string]*Contacts{"contacts": contacts}
+	if err := c.Post(ctx, path, body, &resp); err != nil {
 		return nil, fmt.Errorf("set contacts: %w", err)
 	}
 	return &resp, nil

@@ -4,7 +4,7 @@ namectl is a CLI for the name.com domain registrar API. When it detects an AI ag
 
 ## Agent Mode
 
-Automatically enabled when these env vars are set: `CLAUDE_CODE`, `CURSOR`, `CODEX`, `AIDER`, `COPILOT_AGENT`, `CONTINUE_AGENT`, `FORCE_AGENT_MODE`, `NAMECTL_AGENT_MODE`. Or force with `--agent` flag.
+Automatically enabled when these env vars are set: `CLAUDECODE`, `CLAUDE_CODE`, `CURSOR`, `CODEX`, `AIDER`, `COPILOT_AGENT`, `CONTINUE_AGENT`, `FORCE_AGENT_MODE`, `NAMECTL_AGENT_MODE`. Or force with `--agent` flag.
 
 In agent mode:
 - All output is JSON with envelope
@@ -12,6 +12,8 @@ In agent mode:
 - `--dry-run` prints the request of a change without sending it
 - Hints in responses guide next actions
 - Colors are disabled
+- Errors use the envelope too, on stdout, and the exit code is not 0
+- A list prints one page. `"metadata": {"truncated": true}` means there is more: repeat with `--all`
 
 ## Authentication
 
@@ -63,7 +65,7 @@ Record types: A, AAAA, ANAME, CNAME, MX, NS, SRV, TXT
 
 ```bash
 # List all domains
-namectl domains list
+namectl domains list --all
 
 # Get domain details
 namectl domains get <domain>
@@ -87,6 +89,9 @@ namectl domains unlock <domain>
 
 # Set nameservers
 namectl domains set-nameservers <domain> --ns ns1.example.com --ns ns2.example.com
+
+# Change contacts (all four; fields that are not given keep their value)
+namectl domains set-contacts <domain> --email ada@example.com
 
 # Enable/disable auto-renewal
 namectl domains enable-autorenew <domain>
@@ -155,7 +160,7 @@ namectl vanity-ns delete <domain> <hostname>
 ```bash
 namectl webhooks list
 namectl webhooks get <id>
-namectl webhooks create --url https://example.com/webhook --events domain.expire,dns.record.create
+namectl webhooks create --url https://example.com/webhook --event domain.expiration,domain.transfer.status_change
 namectl webhooks update <id> --url https://new.example.com/webhook
 namectl webhooks delete <id>
 ```

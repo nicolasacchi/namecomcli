@@ -17,7 +17,7 @@ import (
 type Format int
 
 const (
-	FormatJSON  Format = iota
+	FormatJSON Format = iota
 	FormatTable
 	FormatYAML
 	FormatWide
@@ -55,6 +55,7 @@ type Printer struct {
 	agentMode bool
 	noColor   bool
 	command   string
+	truncated bool
 }
 
 // NewPrinter creates a new Printer.
@@ -74,6 +75,13 @@ func NewPrinter(out, errOut io.Writer, format Format, agentMode, noColor bool) *
 // SetCommand sets the command string for agent-mode metadata.
 func (p *Printer) SetCommand(cmd string) {
 	p.command = cmd
+}
+
+// SetTruncated marks the next data as one page of a longer list: a note goes to
+// stderr, and the agent envelope gets metadata.truncated.
+func (p *Printer) SetTruncated() {
+	p.truncated = true
+	_, _ = fmt.Fprintln(p.errOut, "Note: this is one page, more results exist. Use --all to get everything.")
 }
 
 // Print outputs data in the configured format. In agent mode, always uses JSON with envelope.
@@ -119,10 +127,10 @@ func (p *Printer) PrintError(err error, hint string) error {
 	}
 
 	red := color.New(color.FgRed, color.Bold)
-	fmt.Fprintf(p.errOut, "%s %s\n", red.Sprint("Error:"), err.Error())
+	_, _ = fmt.Fprintf(p.errOut, "%s %s\n", red.Sprint("Error:"), err.Error())
 	if hint != "" {
 		yellow := color.New(color.FgYellow)
-		fmt.Fprintf(p.errOut, "%s %s\n", yellow.Sprint("Hint:"), hint)
+		_, _ = fmt.Fprintf(p.errOut, "%s %s\n", yellow.Sprint("Hint:"), hint)
 	}
 	return nil
 }
@@ -130,7 +138,7 @@ func (p *Printer) PrintError(err error, hint string) error {
 // Info prints an informational message to stderr.
 func (p *Printer) Info(format string, args ...interface{}) {
 	if !p.agentMode {
-		fmt.Fprintf(p.errOut, format+"\n", args...)
+		_, _ = fmt.Fprintf(p.errOut, format+"\n", args...)
 	}
 }
 
@@ -138,7 +146,7 @@ func (p *Printer) Info(format string, args ...interface{}) {
 func (p *Printer) Success(format string, args ...interface{}) {
 	if !p.agentMode {
 		green := color.New(color.FgGreen)
-		fmt.Fprintf(p.errOut, "%s %s\n", green.Sprint("✓"), fmt.Sprintf(format, args...))
+		_, _ = fmt.Fprintf(p.errOut, "%s %s\n", green.Sprint("✓"), fmt.Sprintf(format, args...))
 	}
 }
 
@@ -167,6 +175,9 @@ func (p *Printer) printAgentEnvelope(data interface{}, columns []Column, hint st
 	if hint != "" {
 		env.Hint = strPtr(hint)
 	}
+	if p.truncated {
+		env.Metadata = &Metadata{Truncated: true}
+	}
 	return p.printJSON(env)
 }
 
@@ -190,7 +201,7 @@ func (p *Printer) printTable(data interface{}, columns []Column, wide bool) erro
 		return p.printJSON(data)
 	}
 	if len(rows) == 0 {
-		fmt.Fprintln(p.errOut, "No results found.")
+		_, _ = fmt.Fprintln(p.errOut, "No results found.")
 		return nil
 	}
 
@@ -209,7 +220,7 @@ func (p *Printer) printTable(data interface{}, columns []Column, wide bool) erro
 	for i, c := range cols {
 		headers[i] = c.Name
 	}
-	fmt.Fprintln(w, strings.Join(headers, "\t"))
+	_, _ = fmt.Fprintln(w, strings.Join(headers, "\t"))
 
 	// Rows
 	for _, row := range rows {
@@ -222,7 +233,7 @@ func (p *Printer) printTable(data interface{}, columns []Column, wide bool) erro
 				vals[i] = fmt.Sprintf("%v", v)
 			}
 		}
-		fmt.Fprintln(w, strings.Join(vals, "\t"))
+		_, _ = fmt.Fprintln(w, strings.Join(vals, "\t"))
 	}
 
 	return w.Flush()
@@ -274,6 +285,15 @@ func getField(row map[string]interface{}, field string) interface{} {
 		}
 	}
 	return v
+}
+
+// DefaultFormat is the format used when none was chosen: a table in a terminal,
+// JSON for a pipe or a file.
+func DefaultFormat(out io.Writer) Format {
+	if isTTY(out) {
+		return FormatTable
+	}
+	return FormatJSON
 }
 
 func isTTY(w io.Writer) bool {

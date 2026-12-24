@@ -96,10 +96,8 @@ func TestUpdateURLForwarding(t *testing.T) {
 	t.Cleanup(srv.Close)
 	c := New("u", "t", WithServer(srv.URL))
 
-	resp, err := c.UpdateURLForwarding(context.Background(), "example.com", "www", &URLForwarding{
-		Host:       "www",
-		ForwardsTo: "https://new.com",
-	})
+	target := "https://new.com"
+	resp, err := c.UpdateURLForwarding(context.Background(), "example.com", "www", &URLForwardingUpdate{ForwardsTo: &target})
 	if err != nil {
 		t.Fatal(err)
 	}

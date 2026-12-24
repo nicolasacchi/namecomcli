@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	"github.com/nicolasacchi/namecomcli/cmd"
-	"github.com/nicolasacchi/namecomcli/internal/agent"
 	"github.com/nicolasacchi/namecomcli/internal/confirm"
 )
 
@@ -21,13 +21,17 @@ var (
 )
 
 func main() {
+	// go install sets no ldflags, but records the module version.
+	if bi, ok := debug.ReadBuildInfo(); version == "dev" && ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		version = bi.Main.Version
+	}
 	if err := cmd.Execute(version, commit, date); err != nil {
 		var hinted interface{ Hint() string }
 		hint := ""
 		if errors.As(err, &hinted) {
 			hint = hinted.Hint()
 		}
-		if agent.IsAgentMode() {
+		if cmd.AgentMode() {
 			env := map[string]interface{}{
 				"success": false,
 				"error":   err.Error(),
@@ -37,11 +41,11 @@ func main() {
 			}
 			enc := json.NewEncoder(os.Stdout)
 			enc.SetEscapeHTML(false)
-			enc.Encode(env)
+			_ = enc.Encode(env)
 		} else {
-			fmt.Fprintf(os.Stderr, "Error: %s\n", err)
+			_, _ = fmt.Fprintf(os.Stderr, "Error: %s\n", err)
 			if hint != "" {
-				fmt.Fprintf(os.Stderr, "Hint: %s\n", hint)
+				_, _ = fmt.Fprintf(os.Stderr, "Hint: %s\n", hint)
 			}
 		}
 		var refused *confirm.RefusedError

@@ -15,6 +15,7 @@ make vet            # go vet
 
 ## Architecture
 
+- `cmd/namectl/` — `main`: prints errors, sets the exit code
 - `cmd/` — cobra commands, one file per command group
 - `internal/client/` — CORE v1 HTTP client, types, pagination, errors
 - `internal/config/` — viper config, XDG paths
@@ -28,8 +29,10 @@ make vet            # go vet
 - All API calls use `context.Context`
 - Errors wrap with `fmt.Errorf("context: %w", err)`
 - `slog` for structured logging
-- Agent mode auto-detects via env vars (CLAUDE_CODE, CURSOR, etc.)
+- Agent mode auto-detects via env vars (CLAUDECODE, CURSOR, etc.)
 - Changes go through `App.confirm`: only `--yes` or an interactive "y" approves them, agent mode never does
+- List commands go through `listPages`: it handles `--all` and says when a page is not the whole list
+- An update sends only the fields the user gave; `set-contacts` reads the contacts first, because the API replaces them whole
 - `--dry-run` is enforced in `internal/client` (`do`), not per command; a new read-only POST goes in `readOnlyPosts`
 
 ## API

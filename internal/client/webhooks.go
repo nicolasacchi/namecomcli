@@ -35,7 +35,7 @@ func (c *Client) CreateWebhook(ctx context.Context, wh *Webhook) (*Webhook, erro
 }
 
 // UpdateWebhook updates a webhook.
-func (c *Client) UpdateWebhook(ctx context.Context, id int32, wh *Webhook) (*Webhook, error) {
+func (c *Client) UpdateWebhook(ctx context.Context, id int32, wh *WebhookUpdate) (*Webhook, error) {
 	path := fmt.Sprintf("/core/v1/webhooks/%d", id)
 	var resp Webhook
 	if err := c.Put(ctx, path, wh, &resp); err != nil {

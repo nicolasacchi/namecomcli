@@ -36,7 +36,7 @@ func requireWith(prompt string, yes, interactive bool, in io.Reader, out io.Writ
 }
 
 func ask(prompt string, in io.Reader, out io.Writer) bool {
-	fmt.Fprintf(out, "%s [y/N]: ", prompt)
+	_, _ = fmt.Fprintf(out, "%s [y/N]: ", prompt)
 	scanner := bufio.NewScanner(in)
 	if !scanner.Scan() {
 		return false

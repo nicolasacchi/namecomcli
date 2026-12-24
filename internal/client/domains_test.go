@@ -325,8 +325,13 @@ func TestSetContacts(t *testing.T) {
 			t.Errorf("path = %s", r.URL.Path)
 		}
 		body, _ := io.ReadAll(r.Body)
-		var contacts Contacts
-		json.Unmarshal(body, &contacts)
+		var req struct {
+			Contacts Contacts `json:"contacts"`
+		}
+		if err := json.Unmarshal(body, &req); err != nil {
+			t.Error(err)
+		}
+		contacts := req.Contacts
 		if contacts.Registrant == nil || contacts.Registrant.FirstName != "John" {
 			t.Errorf("contacts = %+v", contacts)
 		}
