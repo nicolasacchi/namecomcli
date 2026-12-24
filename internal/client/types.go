@@ -1,6 +1,5 @@
 package client
 
-
 // HelloResponse from GET /core/v1/hello
 type HelloResponse struct {
 	ServerName string `json:"serverName"`
@@ -161,14 +160,14 @@ type SearchResult struct {
 
 // TLDPricing represents pricing for a TLD.
 type TLDPricing struct {
-	TLD                    string  `json:"tld"`
-	Duration               int32   `json:"duration,omitempty"`
-	RegistrationPrice      float64 `json:"registrationPrice"`
+	TLD                     string  `json:"tld"`
+	Duration                int32   `json:"duration,omitempty"`
+	RegistrationPrice       float64 `json:"registrationPrice"`
 	RegistrationRetailPrice float64 `json:"registrationRetailPrice,omitempty"`
-	RenewalPrice           float64 `json:"renewalPrice"`
-	RenewalRetailPrice     float64 `json:"renewalRetailPrice,omitempty"`
-	TransferInPrice        float64 `json:"transferInPrice,omitempty"`
-	DomainRestorationPrice float64 `json:"domainRestorationPrice,omitempty"`
+	RenewalPrice            float64 `json:"renewalPrice"`
+	RenewalRetailPrice      float64 `json:"renewalRetailPrice,omitempty"`
+	TransferInPrice         float64 `json:"transferInPrice,omitempty"`
+	DomainRestorationPrice  float64 `json:"domainRestorationPrice,omitempty"`
 }
 
 // PremiumDomain represents a premium domain listing.
@@ -189,7 +188,7 @@ type CreateDomainRequest struct {
 
 // RenewDomainRequest for domain renewal.
 type RenewDomainRequest struct {
-	Years        int32   `json:"years,omitempty"`
+	Years         int32   `json:"years,omitempty"`
 	PurchasePrice float64 `json:"purchasePrice,omitempty"`
 }
 
@@ -200,17 +199,17 @@ type CheckAvailabilityRequest struct {
 
 // SearchRequest for domain search.
 type SearchRequest struct {
-	Keyword string `json:"keyword"`
+	Keyword string   `json:"keyword"`
 	TLDs    []string `json:"tldFilter,omitempty"`
-	Timeout int32  `json:"timeout,omitempty"`
+	Timeout int32    `json:"timeout,omitempty"`
 }
 
 // CreateTransferRequest for domain transfer.
 type CreateTransferRequest struct {
-	DomainName    string   `json:"domainName"`
-	AuthCode      string   `json:"authCode"`
-	Privacy       bool     `json:"privacyEnabled,omitempty"`
-	PurchasePrice float64  `json:"purchasePrice,omitempty"`
+	DomainName    string    `json:"domainName"`
+	AuthCode      string    `json:"authCode"`
+	Privacy       bool      `json:"privacyEnabled,omitempty"`
+	PurchasePrice float64   `json:"purchasePrice,omitempty"`
 	Contacts      *Contacts `json:"contacts,omitempty"`
 }
 
@@ -295,8 +294,8 @@ type ListURLForwardingResponse struct {
 // ListVanityNameserversResponse from GET /core/v1/domains/{domain}/vanity_nameservers
 type ListVanityNameserversResponse struct {
 	VanityNameservers []*VanityNameserver `json:"vanityNameservers"`
-	NextPage          int32              `json:"nextPage,omitempty"`
-	LastPage          int32              `json:"lastPage,omitempty"`
+	NextPage          int32               `json:"nextPage,omitempty"`
+	LastPage          int32               `json:"lastPage,omitempty"`
 }
 
 // ListWebhooksResponse from GET /core/v1/webhooks

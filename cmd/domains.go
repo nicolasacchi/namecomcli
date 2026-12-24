@@ -279,9 +279,9 @@ func newDomainsSetNSCmd(app *App) *cobra.Command {
 	var nameservers []string
 
 	cmd := &cobra.Command{
-		Use:   "set-nameservers <domain>",
-		Short: "Set nameservers for a domain",
-		Args:  cobra.ExactArgs(1),
+		Use:     "set-nameservers <domain>",
+		Short:   "Set nameservers for a domain",
+		Args:    cobra.ExactArgs(1),
 		Example: `  namectl domains set-nameservers example.com --ns ns1.example.com --ns ns2.example.com`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl domains set-nameservers %s", args[0]))
@@ -309,9 +309,9 @@ func newDomainsSetContactsCmd(app *App) *cobra.Command {
 	var firstName, lastName, email, phone, address1, city, state, zip, country string
 
 	cmd := &cobra.Command{
-		Use:   "set-contacts <domain>",
-		Short: "Set contacts for a domain",
-		Args:  cobra.ExactArgs(1),
+		Use:     "set-contacts <domain>",
+		Short:   "Set contacts for a domain",
+		Args:    cobra.ExactArgs(1),
 		Example: `  namectl domains set-contacts example.com --first-name John --last-name Doe --email john@example.com --phone +1.5551234567 --address1 "123 Main St" --city "New York" --state NY --zip 10001 --country US`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl domains set-contacts %s", args[0]))

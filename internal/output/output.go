@@ -17,7 +17,7 @@ import (
 type Format int
 
 const (
-	FormatJSON  Format = iota
+	FormatJSON Format = iota
 	FormatTable
 	FormatYAML
 	FormatWide

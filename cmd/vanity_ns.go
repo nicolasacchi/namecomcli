@@ -72,9 +72,9 @@ func newVanityNSCreateCmd(app *App) *cobra.Command {
 	var ips []string
 
 	cmd := &cobra.Command{
-		Use:   "create <domain>",
-		Short: "Create a vanity nameserver",
-		Args:  cobra.ExactArgs(1),
+		Use:     "create <domain>",
+		Short:   "Create a vanity nameserver",
+		Args:    cobra.ExactArgs(1),
 		Example: `  namectl vanity-ns create example.com --hostname ns1.example.com --ip 1.2.3.4 --ip 5.6.7.8`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl vanity-ns create %s", args[0]))
@@ -105,9 +105,9 @@ func newVanityNSUpdateCmd(app *App) *cobra.Command {
 	var ips []string
 
 	cmd := &cobra.Command{
-		Use:   "update <domain> <hostname>",
-		Short: "Update a vanity nameserver",
-		Args:  cobra.ExactArgs(2),
+		Use:     "update <domain> <hostname>",
+		Short:   "Update a vanity nameserver",
+		Args:    cobra.ExactArgs(2),
 		Example: `  namectl vanity-ns update example.com ns1.example.com --ip 9.10.11.12`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl vanity-ns update %s %s", args[0], args[1]))

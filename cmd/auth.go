@@ -110,8 +110,8 @@ func newAuthLoginCmd(app *App) *cobra.Command {
 
 func newAuthStatusCmd(app *App) *cobra.Command {
 	return &cobra.Command{
-		Use:   "status",
-		Short: "Show current authentication status",
+		Use:     "status",
+		Short:   "Show current authentication status",
 		Example: `  namectl auth status`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := config.Load(flagConfig)
@@ -142,8 +142,8 @@ func newAuthStatusCmd(app *App) *cobra.Command {
 
 func newAuthLogoutCmd(app *App) *cobra.Command {
 	return &cobra.Command{
-		Use:   "logout",
-		Short: "Remove stored credentials",
+		Use:     "logout",
+		Short:   "Remove stored credentials",
 		Example: `  namectl auth logout`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := config.Remove(); err != nil {

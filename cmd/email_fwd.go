@@ -71,9 +71,9 @@ func newEmailFwdCreateCmd(app *App) *cobra.Command {
 	var emailBox, emailTo string
 
 	cmd := &cobra.Command{
-		Use:   "create <domain>",
-		Short: "Create an email forwarding rule",
-		Args:  cobra.ExactArgs(1),
+		Use:     "create <domain>",
+		Short:   "Create an email forwarding rule",
+		Args:    cobra.ExactArgs(1),
 		Example: `  namectl email-fwd create example.com --from info --to user@gmail.com`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl email-fwd create %s", args[0]))
@@ -104,9 +104,9 @@ func newEmailFwdUpdateCmd(app *App) *cobra.Command {
 	var emailTo string
 
 	cmd := &cobra.Command{
-		Use:   "update <domain> <email-box>",
-		Short: "Update an email forwarding rule",
-		Args:  cobra.ExactArgs(2),
+		Use:     "update <domain> <email-box>",
+		Short:   "Update an email forwarding rule",
+		Args:    cobra.ExactArgs(2),
 		Example: `  namectl email-fwd update example.com info --to newemail@gmail.com`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl email-fwd update %s %s", args[0], args[1]))

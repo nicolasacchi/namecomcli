@@ -73,9 +73,9 @@ func newURLFwdCreateCmd(app *App) *cobra.Command {
 	var host, forwardsTo, fwdType, title string
 
 	cmd := &cobra.Command{
-		Use:   "create <domain>",
-		Short: "Create a URL forwarding rule",
-		Args:  cobra.ExactArgs(1),
+		Use:     "create <domain>",
+		Short:   "Create a URL forwarding rule",
+		Args:    cobra.ExactArgs(1),
 		Example: `  namectl url-fwd create example.com --host www --forwards-to https://other.com --type redirect`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl url-fwd create %s", args[0]))
@@ -110,9 +110,9 @@ func newURLFwdUpdateCmd(app *App) *cobra.Command {
 	var forwardsTo, fwdType, title string
 
 	cmd := &cobra.Command{
-		Use:   "update <domain> <host>",
-		Short: "Update a URL forwarding rule",
-		Args:  cobra.ExactArgs(2),
+		Use:     "update <domain> <host>",
+		Short:   "Update a URL forwarding rule",
+		Args:    cobra.ExactArgs(2),
 		Example: `  namectl url-fwd update example.com www --forwards-to https://new.com`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl url-fwd update %s %s", args[0], args[1]))

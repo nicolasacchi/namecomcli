@@ -78,9 +78,9 @@ func newDNSSECCreateCmd(app *App) *cobra.Command {
 	var digest string
 
 	cmd := &cobra.Command{
-		Use:   "create <domain>",
-		Short: "Create a DNSSEC record",
-		Args:  cobra.ExactArgs(1),
+		Use:     "create <domain>",
+		Short:   "Create a DNSSEC record",
+		Args:    cobra.ExactArgs(1),
 		Example: `  namectl dnssec create example.com --key-tag 12345 --algorithm 13 --digest-type 2 --digest "ABCDEF..."`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl dnssec create %s", args[0]))

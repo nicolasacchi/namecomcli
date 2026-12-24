@@ -76,8 +76,8 @@ func newWebhooksCreateCmd(app *App) *cobra.Command {
 	var events []string
 
 	cmd := &cobra.Command{
-		Use:   "create",
-		Short: "Create a webhook",
+		Use:     "create",
+		Short:   "Create a webhook",
 		Example: `  namectl webhooks create --url https://example.com/hook --event domain.lock.status_change`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand("namectl webhooks create")
@@ -108,9 +108,9 @@ func newWebhooksUpdateCmd(app *App) *cobra.Command {
 	var events []string
 
 	cmd := &cobra.Command{
-		Use:   "update <id>",
-		Short: "Update a webhook",
-		Args:  cobra.ExactArgs(1),
+		Use:     "update <id>",
+		Short:   "Update a webhook",
+		Args:    cobra.ExactArgs(1),
 		Example: `  namectl webhooks update 12345 --url https://new.example.com/hook`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Output.SetCommand(fmt.Sprintf("namectl webhooks update %s", args[0]))
